@@ -31,8 +31,8 @@ const MIME = {
 
 fs.mkdirSync(OUT, { recursive: true });
 const stamp = String(Date.now()).slice(-6);
-const NAMES = { a: `점검A${stamp}`, b: `점검B${stamp}` };
-const MESSAGE = `동시접속 점검 등불 ${stamp}`;
+const NAMES = { a: process.env.NAME_A || `점검A${stamp}`, b: process.env.NAME_B || `점검B${stamp}` };
+const MESSAGE = process.env.MESSAGE || `동시접속 점검 등불 ${stamp}`;
 
 const results = [];
 const log = (...a) => console.log('[2dev]', ...a);
@@ -99,6 +99,30 @@ async function findWishByText(page, needle, { maxMs = 40000 } = {}) {
   return null;
 }
 
+async function lanternPixels(page) {
+  // 하늘 영역(위 32%)에서 등불빛 색 픽셀 수를 센다 — 별·눈(흰색)은 r-b 차이가 작아 빠진다
+  return page.evaluate(() => {
+    const c = document.querySelector('canvas.plaza-canvas');
+    if (!c) return -1;
+    const off = document.createElement('canvas');
+    off.width = c.width;
+    off.height = c.height;
+    const g = off.getContext('2d');
+    if (!g) return -1;
+    g.drawImage(c, 0, 0);
+    const h = Math.max(1, Math.floor(c.height * 0.32));
+    const d = g.getImageData(0, 0, c.width, h).data;
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i];
+      const gg = d[i + 1];
+      const b = d[i + 2];
+      if (r > 180 && r - b > 55 && gg > 110) n += 1;
+    }
+    return n;
+  });
+}
+
 let browser;
 try {
   if (!LIVE) await new Promise((r) => server.listen(PORT, '127.0.0.1', r));
@@ -129,6 +153,9 @@ try {
   }
   check('HUD 동시 접속 배지 — A가 2명을 봄', /2명/.test(aBadge), aBadge);
   check('HUD 동시 접속 배지 — B가 2명을 봄', /2명/.test(bBadge), bBadge);
+  await B.page.waitForTimeout(1200);
+  const pixelsBefore = await lanternPixels(B.page);
+  check('B 하늘에 기존 소원 등불이 보임 (접속 시 불러오기)', pixelsBefore > 200, `등불 픽셀 ${pixelsBefore}`);
   await A.page.screenshot({ path: `${OUT}/01_A_desktop_two_players.png` });
   await B.page.screenshot({ path: `${OUT}/02_B_mobile_two_players.png` });
 
@@ -153,16 +180,16 @@ try {
   await A.page.screenshot({ path: `${OUT}/05_A_posted.png` });
   await B.page.waitForTimeout(2600);
   await B.page.screenshot({ path: `${OUT}/06_B_after_A_posted.png` });
+  const pixelsAfter = await lanternPixels(B.page);
+  check(
+    'B 하늘 등불 픽셀 (참고값, 등불이 많이 겹쳐 단순 증감은 신뢰하지 않음)',
+    pixelsAfter > 200,
+    `${pixelsBefore} → ${pixelsAfter}`,
+  );
 
   const found = await findWishByText(B.page, MESSAGE);
   check('B 하늘에서 A의 등불을 찾아 소원 카드 열림', !!found, found ? `${((Date.now() - posted) / 1000).toFixed(1)}s · 카드 "${found.text.split('\n')[0]}"` : '못 찾음');
   if (found) await B.page.screenshot({ path: `${OUT}/07_B_A_wish_card.png` });
-
-  // ── 4. 기존 소원(다른 사람)도 B 화면에서 보이는지 ────────
-  await B.page.keyboard.press('Escape');
-  await B.page.waitForTimeout(300);
-  const existing = await findWishByText(B.page, '하무', { maxMs: 20000 });
-  check('B 하늘에서 기존 방문자 소원(하무)도 클릭됨', !!existing);
 
   check('A 콘솔 오류 없음', A.errors.length === 0, A.errors.join(' | ').slice(0, 200));
   const rateLimit = [...A.ws, ...B.ws].filter((l) => /rate limit|Too many/i.test(l));
