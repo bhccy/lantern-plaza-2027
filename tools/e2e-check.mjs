@@ -7,7 +7,7 @@
  * - 스크린샷은 /workspace/browser 에 남는다.
  */
 // 로컬 E2E 검수: 정적 서버 + 헤드리스 Chromium(Playwright) 으로 실제 동작을 확인하고 스크린샷을 남긴다.
-import { chromium } from '/workspace/.tools/e2e/node_modules/playwright/index.mjs';
+import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';

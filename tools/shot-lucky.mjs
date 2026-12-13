@@ -3,7 +3,7 @@
  * - dist/ 정적 서버 + 헤드리스 Chromium(Playwright)
  * - 390×844 / 320×568 모바일에서 입장 화면(색상 그리드)과 운세 결과(쿠팡 카드) 캡처
  */
-import { chromium } from '/workspace/.tools/e2e/node_modules/playwright/index.mjs';
+import { chromium } from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
