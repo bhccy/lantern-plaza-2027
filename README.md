@@ -1,0 +1,157 @@
+# 🏮 2027 신년 소원 등불 광장
+
+로그인 없이 링크로 들어와 밤하늘에 내 소원 등불을 띄우고, 다른 사람의 등불을 읽으며 응원 불꽃을 보내는 **2D 웹 광장** MVP입니다.
+`downloads/01_lantern_plaza_spec.md` 스펙대로 구현했고, 모든 그래픽은 **HTML5 Canvas 2D 코드**, 모든 소리는 **Web Audio API 합성**입니다. 외부 이미지·음원 파일은 쓰지 않습니다.
+
+## 빠른 시작
+
+```bash
+cd work/lantern-plaza
+npm install
+npm run dev        # http://localhost:5173
+```
+
+`npm run dev` 직후에는 **데모 모드**로 동작합니다. Supabase 설정이 없으면 모든 기능(입장, 이동, 소원 등록, 등불 클릭, 응원 불꽃, 포춘쿠키, 인증샷)이 `localStorage` 로 완전히 동작합니다.
+
+## 스크립트
+
+| 명령 | 설명 |
+| --- | --- |
+| `npm run dev` | 개발 서버 (Vite, 포트 5173) |
+| `npm run build` | 타입 검사 + 프로덕션 빌드 → `dist/` |
+| `npm run preview` | `dist/` 프리뷰 (포트 4173) |
+| `npm run build:miniapp` | **단일 HTML** 빌드 → `miniapp/index.html` (외부 요청 0, 오프라인 동작) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `node tools/e2e-check.mjs` | 브라우저 검수(Playwright 필요, 위 검수 결과 참고) |
+
+## 환경변수
+
+`.env.example` 을 복사해 `.env.local` 을 만듭니다. **비워 두면 데모 모드**입니다.
+
+```dotenv
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+```
+
+- `anon public` 키만 사용합니다. **service_role 키는 절대 클라이언트에 넣지 마세요.**
+- 값이 하나라도 비어 있으면 `src/lib/supabase.ts` 가 `null` 을 반환하고 앱은 데모 모드로 동작합니다(상단 `데모 모드` 배지 표시).
+
+## Supabase 연결
+
+1. Supabase 프로젝트 생성 → **SQL Editor** 에 `supabase/migrations/0001_init.sql` 전체를 붙여 실행.
+   → `wishes` / `cheers` / `blocked_words` 테이블, RLS 정책, `create_wish` · `cheer_wish` RPC, 금칙어 시드가 생성됩니다.
+2. **Project Settings > API** 에서 Project URL 과 anon key 를 `.env.local` 에 넣습니다.
+3. `npm run dev` → 상단 `데모 모드` 배지가 사라지면 연결된 것입니다.
+4. 두 개의 브라우저(시크릿 창 1개)로 열어 한쪽에서 소원을 띄우면 다른 쪽 하늘에 1초 안에 등불이 추가되고, 응원 불꽃 카운트가 갱신됩니다.
+
+> 스펙의 기본 SQL 은 `wishes` · `cheers` · `blocked_words` 와 RPC, RLS 만 정의합니다. 여기에 **하루 3개 상한(KST 자정 리셋)** 과 **24시간 내 같은 문구 금지** 검사를 `create_wish` 안에 추가해 두었습니다(6.4 스팸 방지 항목).
+
+## 배포 (Vercel)
+
+1. 저장소를 Vercel 에 연결하고 Framework 를 **Vite** 로 선택합니다.
+2. Build Command `npm run build`, Output Directory `dist`.
+3. 환경변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` 등록.
+4. 도메인 연결 후 `index.html` 의 `og:url`, `og:image` 를 실제 주소로 갱신합니다(현재 `./og.png` 는 `public/og.png` 이고 `tools/make_og.py` 로 코드 생성한 이미지입니다).
+5. 정적 호스팅이므로 Cloudflare Pages 도 같은 방식으로 배포할 수 있습니다.
+
+## 단일 HTML(미니앱·오프라인)
+
+```bash
+npm run build:miniapp   # → miniapp/index.html (JS·CSS 인라인)
+```
+
+`vite-plugin-singlefile` 로 모든 스크립트·스타일을 한 파일에 인라인했습니다. 외부 CDN 폰트·스크립트·이미지를 쓰지 않으므로 **네트워크 없이 그대로 열어도 동작**합니다(데모 모드).
+
+- 파일 경로: `miniapp/index.html` (440KB, 인라인 후)
+- Pickle 미니앱으로도 등록해 두었습니다: `pickle://mini-app?id=6bf189bc-59d7-4e88-ab7a-a58a68342731`
+  (수정 후에는 `npm run build:miniapp && mini-app update <id> --file miniapp/index.html --seen <marker>`)
+
+## 검수 스크린샷
+
+`screenshots/` 폴더에 실제 브라우저 렌더링 결과를 남겼습니다.
+
+| 파일 | 내용 |
+| --- | --- |
+| 01_entry_desktop.png | 입장 모달 (데스크톱 1280×800) |
+| 02_plaza_desktop.png | 광장 진입 직후 — 밤하늘 등불·강·부두·눈 광장 |
+| 03_composer.png | 소원 작성 바텀시트 |
+| 04_my_wish_card.png | 내 등불이 떠오른 직후 + 인증샷 버튼 |
+| 05_wish_card.png | 남의 등불 클릭 → 소원 카드 |
+| 06_fortune.png | 포춘쿠키 결과 |
+| 07_share_card_1080x1350.png | 인증샷 PNG (실제 다운로드 파일) |
+| 08~09 | 모바일 390×844 (광장·작성) |
+| 12_character_closeup_mobile.png | 모바일 캐릭터 클로즈업 (치비) |
+| 13_character_sheet.png | 캐릭터 시트 — 모자 3종 / 걷기 8프레임 / 색 조합 / 깜빡임 |
+| 10_narrow320.png | 320px 좁은 화면 |
+| 11_single_html.png | 단일 HTML을 file:// 로 연 화면 |
+
+## 조작
+
+| 입력 | 동작 |
+| --- | --- |
+| `W A S D` / 방향키 | 8방향 이동 (대각선 정규화) |
+| 모바일 좌하단 조이스틱 | 아날로그 속도, 데드존 0.15 |
+| 모바일 화면 탭 | 그 지점으로 이동 |
+| `E` / `Space` / 우하단 버튼 | 소원 쓰기 |
+| 등불 클릭·탭 | 소원 카드 → 응원 불꽃(등불당 1회) |
+| `M` | 앰비언트 사운드 토글 |
+| `Esc` | 열린 패널 닫기 |
+
+## 기능 요약 (F1~F10)
+
+- **F1 입장 모달** — 닉네임(1~12자, 비우면 `익명의 여행자###`), 몸색 3종 × 코트색 3종 × 모자 3종, 등불색 5종. 미리보기는 실제 아바타 렌더러 재사용, 값은 `localStorage.lp_profile` 에 저장.
+- **F2 아바타 이동** — WASD/방향키, 모바일 조이스틱, 탭 이동. 축별 분리 충돌(벽 미끄러짐), 반지름 14px, 속도 180px/s, 이동 시 bob + 발자국(1.5초).
+- **F3 소원 작성** — 바텀시트, 2~60자, 빠른 문구 칩 5개, 오늘 남은 개수 표시, 하루 3개 제한. 띄운 뒤 0~2.6초 연출(빛 → 등불 상승 → 하늘 레이어 등록 → 안내 토스트).
+- **F4 밤하늘 등불** — 최근 200개, 결정론적 흔들림(bob/drift), 화면 밖은 그리지 않음, 내 등불은 흰 링 + 닉네임 라벨.
+- **F5 등불 클릭 → 소원 카드** — 히트박스 등불 반경×1.4(터치 최소 44px), 응원 불꽃 1기기 1회, 낙관적 UI + 실패 시 롤백.
+- **F6 포춘쿠키** — `hash(dateKST + deviceId)` 로 그날 운세 고정, 40개 문구, 1.2초 연출, 하루 1회.
+- **F7 인증샷 PNG** — 1080×1350(4:5), Canvas 직접 그리기, `toBlob` → 실패 시 `toDataURL` 폴백, 최대 3줄 자동 줄바꿈, X 공유 링크.
+- **F8 앰비언트 사운드** — 파도(노이즈+lowpass+LFO) / 바람(bandpass+LFO) / 잔불(노이즈 버스트, 가로등 근처에서만) 3레이어. 기본 OFF, 첫 사용자 제스처에서 `ctx.resume()`, 토글 0.4초 페이드, 탭 백그라운드 시 음소거.
+- **F9 데모 모드** — 환경변수 없으면 `localStorage`(`lp_wishes`, `lp_cheers`)로 전체 기능 동작 + `데모 모드` 배지.
+- **F10 OG 메타** — `index.html` 에 OG/Twitter 메타, `public/og.png` (코드 생성).
+- **X1 미구현** — 계정/로그인, 채팅, 댓글, 팔로우, 랭킹 없음.
+
+## 성능·접근성
+
+- 고정 타임스텝 1/60초, 탭 복귀 시 dt 100ms 클램프, 파티클 사전 할당 풀.
+- `devicePixelRatio` 는 `min(dpr, 2)` 한 번만 적용.
+- `prefers-reduced-motion: reduce` → 흔들림 진폭 50%, 파티클 40%.
+- `hardwareConcurrency <= 4` 또는 30fps 3초 지속 → 별·눈 파티클 50%.
+- 모달 포커스 트랩, 모든 버튼 `aria-label`, `Esc` 닫기, `touch-action: none`, `env(safe-area-inset-bottom)`.
+
+## 캐릭터 — SD 2등신(치비) 겨울 여행자 (2026-12-13 리디자인)
+
+`src/game/renderer.ts` 의 `drawAvatar()` 하나로 입장 미리보기·광장·다른 사람(presence) 아바타를 모두 그린다.
+
+- **비율**: 머리 지름 37 : 몸통 39 ≈ **1 : 1.05** (2등신 치비), 디자인 높이 94유닛.
+- **크기**: `PLAYER.bodyScale = 1.3` → 월드 122px, 모바일(0.675배)에서 약 83 CSS px, 데스크톱에서 약 75 CSS px (이전 1.18배·73px의 약 1.6배).
+- **얼굴**: 큰 눈(흰 하이라이트 2개 + 등불 색 반사), 3.4~4.9초 주기 눈 깜빡임(0.17초), 복숭아빛 볼터치, 작은 미소.
+- **겨울 패션**: 털방울 비니(앞머리 살짝 보임)·귀마개·중절모 3종, 두꺼운 니트 목도리(늘어진 자락 + 술이 걸음에 맞춰 찰랑), 패딩 코트(지퍼·주머니·밑단 털), 벙어리장갑, 동글동글 부츠.
+- **미니 등불**: 오른손에 등불 색 그대로 든 작은 등불, 바닥에 따뜻한 온기 빛.
+- **애니메이션**: idle 숨쉬기 바운스, walk 폴짝폴짝(몸통 스쿼시·스트레치 + 팔다리 스윙 + 목도리·술), 발밑 눈가루. `prefers-reduced-motion` 이면 진폭 35%.
+- **색 옵션 반영**: 살색 3종 → 얼굴, 코트색 3종 → 코트, 모자 3종, 등불색 5종 → 지퍼·목도리 줄무늬·등불·온기 빛.
+- **시작 위치**: `SPAWN = (1330, 1075)` — 가로등(1200, 1090) 기둥에 가리지 않고 눈밭에 서며, 안내 토스트는 캐릭터 머리 위로 32px 이상 띄웠다(모바일 `bottom +284px`, 데스크톱 `+250px`).
+
+캐릭터만 확대해 확인하는 검수 도구: `tools/avatar-lab.ts` + `tools/shot-lab.mjs`(`tools/avatar-lab.html` 을 esbuild 로 묶어 Playwright 로 촬영).
+
+## 검수 결과 (2026-12-12)
+
+`npm run build` · `npm run build:miniapp` 통과. 헤드리스 Chromium(Playwright)으로 `dist`를 실제로 띄워 29개 항목을 자동 확인했고(`tools/e2e-check.mjs`), 스크린샷은 `browser/` 에 남겼다. 전 항목 통과.
+
+- 입장 모달 → 광장 진입(HUD·데모 배지), 키보드 이동, 조이스틱·탭 이동
+- 소원 작성(칩·글자수·1자 차단·60자 초과 차단) → 등불 띄우기 연출 → 내 소원 카드
+- 등불 클릭 → 소원 카드 → 응원 불꽃 1회 전송/재전송 차단, 하루 3개 한도와 4번째 차단 문구
+- 포춘쿠키 결정론 결과, 인증샷 **1080×1350 PNG** 다운로드(586KB) 및 육안 확인
+- 데스크톱 1280×800 · 모바일 390×844 · 320px 폭(가로 넘침 없음)
+- 단일 HTML을 `file://` 로 열어 외부 요청 0건·콘솔 에러 0건으로 동작
+
+### 2026-12-13 캐릭터 리디자인 후 재검수
+
+`tsc --noEmit` · `npm run build` · `npm run build:miniapp` 통과, `tools/e2e-check.mjs` **29/29 통과**.
+헤드리스 Chromium(Playwright)으로 모바일 390×844 / 데스크톱 1280×800 / 320×568 / 단일 HTML(file://)을 촬영해 눈으로 확인했고 스크린샷은 `browser/lantern-avatar/` 에 있다.
+
+## 알려진 한계
+
+- 기기당 제한은 `device_id`(randomUUID, localStorage) 기준이라 localStorage 를 지우면 초기화됩니다. 계정이 없는 구조상 완전한 차단은 불가능합니다.
+- 데모 모드의 rate limit 은 브라우저 저장소 기준입니다.
+- 다른 사람 아바타(presence)와 실시간 등불은 Supabase 연결 시에만 동작합니다(데모 모드에서는 샘플 등불 12개가 하늘에 떠 있습니다).

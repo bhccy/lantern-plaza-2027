@@ -1,0 +1,19 @@
+# 의존성 · 빌드 산출물
+node_modules/
+dist/
+*.tsbuildinfo
+
+# 환경변수 (Supabase 키는 .env.example 만 공개)
+.env
+.env.*
+!.env.example
+
+# 로그 · OS 파일
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# 에디터
+.vscode/
+.idea/

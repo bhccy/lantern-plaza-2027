@@ -1,0 +1,27 @@
+{
+  "name": "lantern-plaza",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "2027 신년 소원 등불 광장 — 2D 웹 프로토타입 (Canvas 2D + Web Audio)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:miniapp": "tsc --noEmit && vite build --mode miniapp",
+    "preview": "vite preview --port 4173 --strictPort",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.3",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10",
+    "vite-plugin-singlefile": "^2.0.2"
+  }
+}

@@ -1,0 +1,59 @@
+interface Props {
+  demo: boolean;
+  soundOn: boolean;
+  remaining: number;
+  onToggleSound: () => void;
+  onFortune: () => void;
+  onWrite: () => void;
+}
+
+export function HUD({ demo, soundOn, remaining, onToggleSound, onFortune, onWrite }: Props) {
+  return (
+    <>
+      <header className="hud-top">
+        <div className="hud-brand">
+          <span className="brand-mark" aria-hidden="true">
+            🏮
+          </span>
+          <div className="brand-text">
+            <strong>소원 등불 광장</strong>
+            <span>2027 NEW YEAR</span>
+          </div>
+          {demo && (
+            <span className="demo-badge" title="백엔드 없이 localStorage 로 동작하는 데모 모드">
+              데모 모드
+            </span>
+          )}
+        </div>
+        <div className="hud-actions">
+          <button type="button" className="icon-btn" onClick={onFortune} aria-label="오늘의 운세 보기">
+            <span aria-hidden="true">🥠</span>
+            <span className="icon-label">오늘의 운세</span>
+          </button>
+          <button
+            type="button"
+            className={`icon-btn ${soundOn ? 'is-on' : ''}`}
+            onClick={onToggleSound}
+            aria-label={soundOn ? '앰비언트 사운드 끄기' : '앰비언트 사운드 켜기'}
+            aria-pressed={soundOn}
+          >
+            <span aria-hidden="true">{soundOn ? '🔊' : '🔇'}</span>
+            <span className="icon-label">{soundOn ? '소리 켜짐' : '소리 꺼짐'}</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="hud-bottom">
+        <button type="button" className="write-btn" onClick={onWrite} aria-label="소원 쓰기 (E 또는 Space)">
+          <span className="write-emoji" aria-hidden="true">
+            🏮
+          </span>
+          <span className="write-text">
+            소원 쓰기
+            <small>{remaining > 0 ? `오늘 ${remaining}개 남음` : '오늘 다 썼어요'}</small>
+          </span>
+        </button>
+      </div>
+    </>
+  );
+}

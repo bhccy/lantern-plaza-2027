@@ -1,0 +1,1149 @@
+:root {
+  --bg: #070b1e;
+  --panel: rgba(18, 25, 48, 0.88);
+  --panel-line: rgba(255, 255, 255, 0.13);
+  --text: #eef2ff;
+  --muted: rgba(238, 242, 255, 0.66);
+  --faint: rgba(238, 242, 255, 0.42);
+  --amber: #ffb74d;
+  --amber-2: #ffd8a8;
+  --rose: #ff8a9b;
+  --radius: 20px;
+  font-family: 'Pretendard', 'Pretendard Variable', system-ui, -apple-system, 'Apple SD Gothic Neo',
+    'Malgun Gothic', 'Segoe UI', sans-serif;
+  font-synthesis-weight: none;
+  text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+button {
+  font-family: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* ── 캔버스 ───────────────────────────────────────────── */
+.plaza-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  transition: filter 0.5s ease;
+}
+
+.plaza-canvas.is-blurred {
+  filter: blur(7px) brightness(0.6) saturate(1.05);
+}
+
+/* ── HUD ──────────────────────────────────────────────── */
+.hud-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+.hud-top > * {
+  pointer-events: auto;
+}
+
+.hud-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 13px 8px 10px;
+  background: rgba(10, 15, 34, 0.62);
+  border: 1px solid var(--panel-line);
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.brand-mark {
+  font-size: 19px;
+  filter: drop-shadow(0 0 8px rgba(255, 183, 77, 0.55));
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brand-text strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.brand-text span {
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: var(--amber-2);
+  opacity: 0.85;
+}
+
+.demo-badge {
+  margin-left: 4px;
+  padding: 3px 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  color: #10162c;
+  background: linear-gradient(180deg, #ffe2b8, #ffc978);
+}
+
+.hud-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  background: rgba(10, 15, 34, 0.62);
+  border: 1px solid var(--panel-line);
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: background 0.2s ease, transform 0.15s ease, border-color 0.2s ease;
+}
+
+.icon-btn:hover {
+  background: rgba(30, 40, 72, 0.8);
+}
+
+.icon-btn:active {
+  transform: scale(0.97);
+}
+
+.icon-btn.is-on {
+  border-color: rgba(255, 183, 77, 0.55);
+  box-shadow: 0 0 0 1px rgba(255, 183, 77, 0.18) inset;
+}
+
+.icon-btn > span[aria-hidden] {
+  font-size: 15px;
+}
+
+.hud-bottom {
+  position: absolute;
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  z-index: 20;
+}
+
+.write-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px 12px 16px;
+  border: 0;
+  border-radius: 18px;
+  background: linear-gradient(180deg, #ffd79a, #ffb74d);
+  color: #241a08;
+  font-weight: 800;
+  font-size: 15px;
+  box-shadow: 0 10px 26px rgba(255, 166, 56, 0.32), 0 2px 0 rgba(255, 255, 255, 0.35) inset;
+  transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.write-btn:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+.write-emoji {
+  font-size: 20px;
+}
+
+.write-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.15;
+}
+
+.write-text small {
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+/* ── 조이스틱 ─────────────────────────────────────────── */
+.joystick {
+  display: none;
+  position: absolute;
+  left: 20px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+  width: 94px;
+  height: 94px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, rgba(20, 30, 60, 0.30), rgba(10, 15, 34, 0.18));
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  touch-action: none;
+  z-index: 21;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.joystick-ring {
+  position: absolute;
+  inset: 15px;
+  border-radius: 50%;
+  border: 1px dashed rgba(255, 255, 255, 0.14);
+}
+
+.joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #ffe6c0, #ffb74d);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+  transition: transform 0.06s linear;
+}
+
+@media (pointer: coarse), (max-width: 719px) {
+  .joystick {
+    display: block;
+  }
+}
+
+/* ── 모달 공통 ────────────────────────────────────────── */
+.modal-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  background: rgba(4, 7, 18, 0.6);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: fade-in 0.22s ease;
+}
+
+.modal-layer-bottom {
+  align-items: flex-end;
+  padding: 0;
+  background: rgba(4, 7, 18, 0.42);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── 입장 모달 ────────────────────────────────────────── */
+.entry-card {
+  width: 100%;
+  max-width: 430px;
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  padding: 24px 22px 22px;
+  border-radius: 26px;
+  border: 1px solid var(--panel-line);
+  background: linear-gradient(180deg, rgba(28, 37, 68, 0.97), rgba(13, 18, 38, 0.98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  animation: rise-in 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  font-size: 10.5px;
+  letter-spacing: 0.2em;
+  color: var(--amber-2);
+  opacity: 0.85;
+}
+
+.entry-title {
+  margin: 0 0 6px;
+  font-size: 23px;
+  line-height: 1.28;
+  letter-spacing: -0.02em;
+}
+
+.entry-sub {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.entry-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--faint);
+}
+
+.text-input,
+.wish-textarea {
+  width: 100%;
+  padding: 12px 14px;
+  font-size: 15px;
+  color: var(--text);
+  background: rgba(6, 10, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 14px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.text-input::placeholder,
+.wish-textarea::placeholder {
+  color: rgba(238, 242, 255, 0.34);
+}
+
+.text-input:focus,
+.wish-textarea:focus {
+  border-color: rgba(255, 183, 77, 0.7);
+  box-shadow: 0 0 0 3px rgba(255, 183, 77, 0.16);
+}
+
+.entry-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.entry-preview {
+  flex: 0 0 auto;
+  width: 92px;
+  height: 92px;
+  border-radius: 20px;
+  background: radial-gradient(circle at 50% 30%, rgba(255, 214, 160, 0.16), rgba(10, 15, 34, 0.2));
+  border: 1px solid var(--panel-line);
+  display: grid;
+  place-items: center;
+}
+
+.avatar-preview {
+  width: 76px;
+  height: 76px;
+}
+
+.entry-options {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.option-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.swatch-row,
+.lantern-row,
+.chip-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.swatch.is-on {
+  border-color: var(--amber-2);
+  transform: scale(1.1);
+  box-shadow: 0 0 0 3px rgba(255, 183, 77, 0.18);
+}
+
+.field-value {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--amber-2);
+}
+
+.entry-hint {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--faint);
+}
+
+.swatch-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  justify-items: center;
+}
+
+.swatch-grid--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.swatch-grid .swatch {
+  width: 100%;
+  max-width: 34px;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  justify-self: center;
+}
+
+.chip {
+  padding: 6px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  transition: all 0.15s ease;
+}
+
+.chip:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+}
+
+.chip.is-on {
+  color: #241a08;
+  background: linear-gradient(180deg, #ffe2b8, #ffc978);
+  border-color: transparent;
+}
+
+.chip-row-wrap {
+  gap: 7px;
+}
+
+.lantern-swatch {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  min-width: 58px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 14px;
+  transition: all 0.16s ease;
+}
+
+.lantern-swatch.is-on {
+  border-color: var(--lc);
+  background: color-mix(in srgb, var(--lc) 16%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--lc) 30%, transparent);
+}
+
+.lantern-dot {
+  width: 20px;
+  height: 24px;
+  border-radius: 46% 46% 42% 42%;
+  background: linear-gradient(180deg, #fff8, var(--lc));
+  box-shadow: 0 0 12px color-mix(in srgb, var(--lc) 70%, transparent);
+}
+
+.lantern-name {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.fortune-card .fineprint {
+  margin-top: 14px;
+}
+
+.fineprint {
+  margin: 2px 0 0;
+  font-size: 11px;
+  color: var(--faint);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.error-text {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--rose);
+}
+
+/* ── 버튼 ─────────────────────────────────────────────── */
+.btn {
+  padding: 12px 18px;
+  font-size: 14.5px;
+  font-weight: 700;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  transition: transform 0.14s ease, filter 0.2s ease, background 0.2s ease;
+}
+
+.btn:active {
+  transform: scale(0.985);
+}
+
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.btn-primary {
+  color: #241a08;
+  background: linear-gradient(180deg, #ffdca8, #ffb74d);
+  box-shadow: 0 8px 20px rgba(255, 166, 56, 0.28);
+}
+
+.btn-primary:disabled {
+  filter: grayscale(0.55) brightness(0.8);
+  cursor: default;
+  box-shadow: none;
+}
+
+.btn-wide {
+  width: 100%;
+  margin-top: 2px;
+}
+
+.btn-ghost {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.btn-small {
+  padding: 9px 13px;
+  font-size: 12.5px;
+}
+
+.btn-flame {
+  color: #2a1a05;
+  background: linear-gradient(180deg, #ffd27a, #ff9a6b);
+}
+
+.btn-flame:disabled {
+  color: var(--faint);
+  background: rgba(255, 255, 255, 0.06);
+  cursor: default;
+}
+
+/* ── 바텀시트 ─────────────────────────────────────────── */
+.sheet,
+.wish-card {
+  width: 100%;
+  max-width: 520px;
+  border-radius: 24px 24px 0 0;
+  border: 1px solid var(--panel-line);
+  border-bottom: 0;
+  background: linear-gradient(180deg, rgba(26, 34, 62, 0.98), rgba(11, 16, 34, 0.99));
+  box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.5);
+  animation: rise-in 0.28s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.sheet {
+  padding: 10px 20px calc(env(safe-area-inset-bottom, 0px) + 20px);
+  min-height: 60vh;
+  max-height: 86vh;
+  overflow-y: auto;
+}
+
+@media (min-width: 720px) {
+  .sheet {
+    min-height: 0;
+    border-radius: 24px;
+    border-bottom: 1px solid var(--panel-line);
+    margin: 0 0 6vh;
+  }
+
+  .modal-layer-bottom {
+    align-items: flex-end;
+  }
+}
+
+.sheet-grip {
+  width: 42px;
+  height: 4px;
+  margin: 2px auto 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.sheet-title {
+  margin: 0 0 12px;
+  font-size: 18px;
+  letter-spacing: -0.01em;
+}
+
+.wish-textarea {
+  resize: none;
+  min-height: 92px;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.composer-meta {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 2px 12px;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.remaining {
+  color: var(--amber-2);
+  font-weight: 600;
+}
+
+.hint-text {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.sheet-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.sheet-actions .btn {
+  flex: 1;
+}
+
+/* ── 소원 카드 ────────────────────────────────────────── */
+.wish-card {
+  max-width: 460px;
+  overflow: hidden;
+}
+
+.wish-card-bar {
+  height: 5px;
+  width: 100%;
+}
+
+.wish-card-body {
+  padding: 16px 20px calc(env(safe-area-inset-bottom, 0px) + 20px);
+}
+
+.wish-card-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.wish-nick {
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.mine-tag {
+  margin-left: 7px;
+  padding: 2px 7px;
+  font-size: 10px;
+  border-radius: 999px;
+  background: rgba(255, 183, 77, 0.18);
+  color: var(--amber-2);
+  border: 1px solid rgba(255, 183, 77, 0.34);
+}
+
+.wish-time {
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.wish-message {
+  margin: 0 0 12px;
+  font-size: 18px;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.wish-cheers {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+/* ── 내 소원 플로팅 카드 ──────────────────────────────── */
+.my-wish-float {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
+  transform: translateX(-50%);
+  width: min(380px, calc(100vw - 32px));
+  padding: 14px 16px 16px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 183, 77, 0.32);
+  background: linear-gradient(180deg, rgba(34, 30, 20, 0.94), rgba(16, 18, 34, 0.96));
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+  z-index: 30;
+  animation: rise-in 0.5s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.my-wish-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  margin-bottom: 6px;
+}
+
+.my-wish-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 10px currentColor;
+}
+
+.my-wish-head strong {
+  font-weight: 700;
+}
+
+.close-x {
+  margin-left: auto;
+  background: none;
+  border: 0;
+  color: var(--faint);
+  font-size: 13px;
+  padding: 2px 4px;
+}
+
+.my-wish-message {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.92);
+  word-break: keep-all;
+}
+
+.share-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.share-actions .btn-primary {
+  flex: 1;
+  min-width: 150px;
+}
+
+.link-small {
+  font-size: 11.5px;
+  color: var(--amber-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ── 운세 ─────────────────────────────────────────────── */
+.fortune-card {
+  width: 100%;
+  max-width: 400px;
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
+  padding: 26px 24px 22px;
+  border-radius: 26px;
+  border: 1px solid var(--panel-line);
+  background: linear-gradient(180deg, rgba(30, 38, 70, 0.98), rgba(12, 17, 36, 0.99));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+  text-align: center;
+  animation: rise-in 0.32s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.cookie {
+  position: relative;
+  width: 140px;
+  height: 84px;
+  margin: 10px auto 18px;
+}
+
+.cookie-half {
+  position: absolute;
+  top: 6px;
+  width: 62px;
+  height: 64px;
+  background: radial-gradient(circle at 34% 28%, #f9dfb0, #dbaa5c 62%, #b07c33);
+  transition: transform 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.38), 0 -2px 0 rgba(255, 255, 255, 0.22) inset;
+}
+
+.cookie-left {
+  left: 6px;
+  border-radius: 50% 0 0 50% / 55% 0 0 55%;
+  clip-path: polygon(0 12%, 100% 2%, 88% 24%, 100% 44%, 86% 64%, 100% 86%, 0 98%);
+}
+
+.cookie-right {
+  right: 6px;
+  border-radius: 0 50% 50% 0 / 0 55% 55% 0;
+  clip-path: polygon(100% 12%, 0 2%, 12% 24%, 0 44%, 14% 64%, 0 86%, 100% 98%);
+}
+
+.cookie.is-open .cookie-left {
+  transform: translate(-30px, 12px) rotate(-22deg);
+}
+
+.cookie.is-open .cookie-right {
+  transform: translate(30px, 12px) rotate(22deg);
+}
+
+.cookie-paper {
+  position: absolute;
+  left: 50%;
+  top: 32%;
+  width: 48px;
+  height: 34px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(180deg, #fff8e8, #fff8e8 7px, #f2e6c9 8px);
+  transform: translate(-50%, 6px) scale(0.5);
+  opacity: 0;
+  transition: all 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) 0.22s;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.3);
+}
+
+.cookie.is-open .cookie-paper {
+  opacity: 1;
+  transform: translate(-50%, -12px) scale(1) rotate(-3deg);
+}
+
+.fortune-title {
+  margin: 4px 0 8px;
+  font-size: 17.5px;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.fortune-keyword {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+/* ── 오늘의 행운 아이템(쿠팡 파트너스) ───────────────── */
+.lucky {
+  margin: 16px 0 0;
+  padding: 14px 14px 12px;
+  text-align: left;
+  border: 1px solid rgba(255, 201, 120, 0.24);
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(255, 203, 130, 0.1), rgba(255, 203, 130, 0.03));
+}
+
+.lucky-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 8px;
+}
+
+.lucky-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(255, 220, 170, 0.55);
+}
+
+.lucky-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--amber-2);
+}
+
+.lucky-theme {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.lucky-name {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+}
+
+.lucky-reason {
+  margin: 0 0 11px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+.lucky-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #241a08;
+  text-decoration: none;
+  background: linear-gradient(180deg, #ffe2b8, #ffc978);
+  box-shadow: 0 6px 16px rgba(255, 183, 77, 0.18);
+  transition: filter 0.15s ease, transform 0.15s ease;
+}
+
+.lucky-cta:hover {
+  filter: brightness(1.05);
+}
+
+.lucky-cta:active {
+  transform: scale(0.99);
+}
+
+.lucky-cta-arrow {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.lucky-disclosure {
+  margin: 8px 0 0;
+  font-size: 9.5px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: rgba(238, 242, 255, 0.42);
+  word-break: keep-all;
+}
+
+.fortune-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+  align-items: center;
+}
+
+.fortune-actions .btn-ghost,
+.fortune-actions .btn-small {
+  flex: 0 0 auto;
+  padding: 11px 14px;
+  font-size: 13px;
+}
+
+.fortune-actions .btn-primary {
+  flex: 1;
+}
+
+/* 좁은 화면: 닫기 + 인증샷 + X 공유가 카드 밖으로 넘치지 않게 */
+@media (max-width: 430px) {
+  .fortune-actions {
+    gap: 6px;
+  }
+
+  .fortune-actions .btn-ghost,
+  .fortune-actions .btn-small {
+    padding: 10px 10px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .fortune-actions .share-actions {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .fortune-actions .share-actions .btn-primary {
+    min-width: 0;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  /* 등불 색 5종이 한 줄에 어색하게 걸치지 않도록 3열 그리드로 */
+  .lantern-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+/* ── 토스트 ───────────────────────────────────────────── */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 250px);
+  transform: translate(-50%, 14px);
+  max-width: min(440px, calc(100vw - 36px));
+  padding: 11px 18px;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+  color: #fff;
+  background: rgba(12, 18, 38, 0.94);
+  border: 1px solid var(--panel-line);
+  border-radius: 999px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 60;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* 모달·카드가 열려 있을 때는 토스트를 위로 올려 가리지 않게 */
+.toast.is-raised {
+  top: calc(env(safe-area-inset-top, 0px) + 78px);
+  bottom: auto;
+  transform: translate(-50%, -10px);
+}
+
+.toast.is-raised.is-visible {
+  transform: translate(-50%, 0);
+}
+
+/* ── 반응형 ───────────────────────────────────────────── */
+@media (max-width: 719px) {
+  .icon-label {
+    display: none;
+  }
+
+  .icon-btn {
+    padding: 10px 12px;
+  }
+
+  .entry-title {
+    font-size: 20px;
+  }
+
+  .entry-card {
+    padding: 20px 18px 18px;
+    border-radius: 22px;
+  }
+
+  .entry-row {
+    gap: 10px;
+  }
+
+  .entry-preview {
+    width: 84px;
+    height: 84px;
+  }
+
+  .avatar-preview {
+    width: 68px;
+    height: 68px;
+  }
+
+  .hud-bottom {
+    right: 14px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+  }
+
+  .write-btn {
+    padding: 11px 16px 11px 14px;
+    font-size: 14px;
+  }
+
+  .my-wish-float {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 150px);
+  }
+
+  .toast {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 284px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .brand-text strong {
+    font-size: 14.5px;
+  }
+
+  .icon-btn {
+    padding: 10px 15px;
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

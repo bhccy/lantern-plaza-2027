@@ -1,0 +1,359 @@
+import { Camera } from './camera';
+import { FX, LANTERN_COLORS, LAMPS, PLAYER, SPAWN } from './constants';
+import type { Lantern, Profile, Wish } from './types';
+import { LanternField } from './lanterns';
+import { Footprints, SnowFall, SparkPool, StarField } from './particles';
+import { GameRenderer, type LaunchView, type RemoteAvatar } from './renderer';
+import { InputManager } from './input';
+import { GameLoop } from './loop';
+import { moveWithCollision, nearestWalkable } from './world';
+import type { AmbientAudio } from './audio';
+import { clamp } from './random';
+
+export interface EngineCallbacks {
+  onLanternClick: (lantern: Lantern) => void;
+  onInteract: () => void;
+  onSoundToggle: () => void;
+  onEscape: () => void;
+  onToast: (message: string) => void;
+  onLaunchDone: () => void;
+  onFpsLow: () => void;
+}
+
+export class GameEngine {
+  readonly camera = new Camera();
+  readonly lanterns = new LanternField();
+  readonly stars = new StarField();
+  readonly snow = new SnowFall();
+  readonly sparks = new SparkPool();
+  readonly footprints = new Footprints();
+
+  private renderer = new GameRenderer();
+  private ctx: CanvasRenderingContext2D;
+  private input: InputManager;
+  private loop: GameLoop;
+  private dpr = 1;
+  private rafResize: ResizeObserver | null = null;
+  private resizeTimer = 0;
+
+  profile: Profile;
+  player: { x: number; y: number; dirX: number; dirY: number; moving: boolean } = {
+    x: SPAWN.x,
+    y: SPAWN.y,
+    dirX: 0,
+    dirY: 1,
+    moving: false,
+  };
+  remotes: RemoteAvatar[] = [];
+  launch: LaunchView | null = null;
+  private launchWish: Wish | null = null;
+  private launchRegistered = false;
+  private t = 0;
+  private blocked = false;
+  private footTimer = 0;
+  private footSide = false;
+  private quality = 1;
+  private reducedMotion = false;
+  private fpsSamples: number[] = [];
+  private lowFpsSeconds = 0;
+  private fpsReported = false;
+  private started = false;
+  private lampCheck = 0;
+
+  constructor(
+    private canvas: HTMLCanvasElement,
+    private audio: AmbientAudio,
+    private callbacks: EngineCallbacks,
+    initialProfile: Profile,
+  ) {
+    const ctx = canvas.getContext('2d', { alpha: false });
+    if (!ctx) throw new Error('Canvas 2D 를 사용할 수 없어요.');
+    this.ctx = ctx;
+    this.profile = initialProfile;
+    this.player = { ...this.player };
+
+    this.reducedMotion =
+      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    this.input = new InputManager(canvas, this.camera, {
+      onPointerDown: (x, y) => {
+        const lantern = this.lanterns.hitTest(x, y);
+        if (lantern) {
+          this.callbacks.onLanternClick(lantern);
+          return true;
+        }
+        return false; // 연출 중에도 이동은 막지 않는다
+      },
+      onInteract: () => this.callbacks.onInteract(),
+      onToggleSound: () => this.callbacks.onSoundToggle(),
+      onEscape: () => this.callbacks.onEscape(),
+      isBlocked: () => this.blocked,
+    });
+
+    this.loop = new GameLoop(
+      (dt) => this.update(dt),
+      (dt) => this.render(dt),
+    );
+
+    this.resize();
+    this.camera.update(this.player.x, this.player.y, 0, true);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.rafResize = new ResizeObserver(() => {
+        window.clearTimeout(this.resizeTimer);
+        this.resizeTimer = window.setTimeout(() => this.resize(), 100);
+      });
+      this.rafResize.observe(canvas);
+    }
+    window.addEventListener('resize', this.handleWindowResize);
+  }
+
+  private handleWindowResize = (): void => {
+    window.clearTimeout(this.resizeTimer);
+    this.resizeTimer = window.setTimeout(() => this.resize(), 100);
+  };
+
+  start(): void {
+    if (this.started) return;
+    this.started = true;
+    this.loop.start();
+  }
+
+  stop(): void {
+    this.loop.stop();
+    this.started = false;
+  }
+
+  dispose(): void {
+    this.loop.stop();
+    this.input.dispose();
+    this.rafResize?.disconnect();
+    window.removeEventListener('resize', this.handleWindowResize);
+    window.clearTimeout(this.resizeTimer);
+  }
+
+  resize(): void {
+    const w = this.canvas.clientWidth || window.innerWidth;
+    const h = this.canvas.clientHeight || window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.dpr = dpr;
+    this.canvas.width = Math.round(w * dpr);
+    this.canvas.height = Math.round(h * dpr);
+    this.camera.resize(w, h);
+    this.snow.resize(w, h);
+    this.renderer.resize(w, h, dpr);
+    this.camera.update(this.player.x, this.player.y, 0, true);
+    this.render(0);
+  }
+
+  setProfile(profile: Profile): void {
+    this.profile = profile;
+    this.player.x = SPAWN.x;
+    this.player.y = SPAWN.y;
+    this.camera.update(this.player.x, this.player.y, 0, true);
+  }
+
+  setBlocked(blocked: boolean): void {
+    this.blocked = blocked;
+    if (blocked) this.input.clearTapTarget();
+  }
+
+  setWishes(wishes: Wish[]): void {
+    this.lanterns.setWishes(wishes);
+  }
+
+  addWish(wish: Wish): void {
+    this.lanterns.add({ ...wish, mine: wish.mine ?? false });
+  }
+
+  updateCheer(id: string, cheers: number): void {
+    this.lanterns.updateCheer(id, cheers);
+  }
+
+  setRemotes(list: RemoteAvatar[]): void {
+    this.remotes = list;
+  }
+
+  setJoystick(x: number, y: number): void {
+    this.input.setJoystick(x, y);
+  }
+
+  /** 소원 등록 직후: 손 위의 빛 → 등불 상승 연출 (0~2.6s) */
+  startLaunch(wish: Wish): void {
+    this.launch = {
+      t: 0,
+      x: this.player.x,
+      y: this.player.y,
+      color: LANTERN_COLORS[wish.lanternColor],
+    };
+    this.launchWish = wish;
+    this.launchRegistered = false;
+    const p = this.camera.worldToScreen(this.player.x, this.player.y - 72);
+    this.sparks.embers(p.x, p.y);
+  }
+
+  get isLaunching(): boolean {
+    return this.launch !== null;
+  }
+
+  /** 응원 불꽃: 카드 뒤 배경에서 파티클이 터지고 등불이 0.4초 밝아진다 */
+  cheerBurst(wishId: string): void {
+    const l = this.lanterns.get(wishId);
+    this.lanterns.flash(wishId);
+    const x = l ? l.sx : this.camera.viewW / 2;
+    const y = l ? l.sy + 26 : this.camera.viewH * 0.35;
+    const count = FX.sparkBurstMin + Math.floor(Math.random() * (FX.sparkBurstMax - FX.sparkBurstMin + 1));
+    this.sparks.burst(x, y, count, 1);
+  }
+
+  private update(dt: number): void {
+    this.t += dt;
+
+    if (!this.blocked) {
+      this.updatePlayer(dt);
+    } else {
+      this.player.moving = false;
+    }
+
+    this.camera.update(this.player.x, this.player.y, dt);
+
+    if (!this.reducedMotion) {
+      this.snow.update(dt, this.t);
+    }
+    this.footprints.update(this.t);
+    this.sparks.update(dt);
+    this.lanterns.layout(this.camera, this.t, this.reducedMotion, dt);
+
+    // 등불 띄우기 연출 타임라인
+    if (this.launch) {
+      this.launch.t += dt;
+      if (this.launch.t >= 1.4 && !this.launchRegistered && this.launchWish) {
+        this.launchRegistered = true;
+        this.lanterns.add({ ...this.launchWish, mine: true });
+      }
+      if (this.launch.t >= FX.launchDuration) {
+        this.launch = null;
+        this.launchWish = null;
+        this.callbacks.onLaunchDone();
+      }
+    }
+
+    // 가로등 근처 잔불 소리
+    this.lampCheck += dt;
+    if (this.lampCheck > 0.4) {
+      this.lampCheck = 0;
+      let minDist = Infinity;
+      for (const lamp of LAMPS) {
+        const d = Math.hypot(lamp.x - this.player.x, lamp.y - this.player.y);
+        if (d < minDist) minDist = d;
+      }
+      this.audio.setFireProximity(clamp(1 - minDist / 220, 0, 1));
+    }
+
+    if (this.blocked) this.input.clearTapTarget();
+  }
+
+  private updatePlayer(dt: number): void {
+    const mv = this.input.getMove();
+    let dx = 0;
+    let dy = 0;
+    let moving = false;
+    let dirX = this.player.dirX;
+    let dirY = this.player.dirY;
+
+    if (mv.magnitude > 0.02) {
+      const speed = PLAYER.speed * Math.min(1, mv.magnitude);
+      dx = mv.x * speed * dt;
+      dy = mv.y * speed * dt;
+      moving = true;
+      if (Math.abs(mv.x) > 0.15) dirX = Math.sign(mv.x);
+      if (Math.abs(mv.y) > 0.15) dirY = Math.sign(mv.y);
+    } else {
+      const target = this.input.consumeTapTarget();
+      if (target) {
+        const pulled = nearestWalkable(target.x, target.y, PLAYER.radius, this.player.x, this.player.y);
+        const tx = pulled.x - this.player.x;
+        const ty = pulled.y - this.player.y;
+        const dist = Math.hypot(tx, ty);
+        if (dist < PLAYER.tapStopRadius) {
+          this.input.clearTapTarget();
+        } else {
+          const step = Math.min(dist, PLAYER.speed * dt);
+          dx = (tx / dist) * step;
+          dy = (ty / dist) * step;
+          moving = true;
+          if (Math.abs(tx / dist) > 0.2) dirX = Math.sign(tx);
+          if (Math.abs(ty / dist) > 0.2) dirY = Math.sign(ty);
+        }
+      }
+    }
+
+    if (dx !== 0 || dy !== 0) {
+      const next = moveWithCollision(this.player.x, this.player.y, dx, dy, PLAYER.radius);
+      this.player.x = next.x;
+      this.player.y = next.y;
+    }
+    this.player.moving = moving;
+    this.player.dirX = dirX;
+    this.player.dirY = dirY;
+
+    if (moving) {
+      this.footTimer += dt;
+      if (this.footTimer > 0.28) {
+        this.footTimer = 0;
+        this.footSide = !this.footSide;
+        if (this.player.y > 1060) {
+          this.footprints.spawn(this.player.x, this.player.y + 2, this.t, this.footSide);
+        }
+      }
+    } else {
+      this.footTimer = 0.2;
+    }
+  }
+
+  private render(dt: number): void {
+    this.renderer.draw(this.ctx, {
+      camera: this.camera,
+      player: {
+        x: this.player.x,
+        y: this.player.y,
+        dirX: this.player.dirX,
+        dirY: this.player.dirY,
+        moving: this.player.moving,
+        profile: this.profile,
+      },
+      remotes: this.remotes,
+      lanterns: this.lanterns,
+      stars: this.stars,
+      snow: this.snow,
+      sparks: this.sparks,
+      footprints: this.footprints,
+      t: this.t,
+      dt,
+      reducedMotion: this.reducedMotion,
+      quality: this.quality,
+      launch: this.launch,
+    });
+
+    // 저사양 자동 감소: 30fps 미만이 3초 지속되면 파티클 수 50%
+    if (dt > 0) {
+      this.fpsSamples.push(dt);
+      if (this.fpsSamples.length > 60) this.fpsSamples.shift();
+      if (this.fpsSamples.length === 60) {
+        const avg = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length;
+        if (avg > 1 / 30) {
+          this.lowFpsSeconds += avg === 0 ? 0 : 1 / 60;
+        } else {
+          this.lowFpsSeconds = 0;
+        }
+        if (this.lowFpsSeconds > 3 && this.quality > 0.5) {
+          this.quality = 0.5;
+          if (!this.fpsReported) {
+            this.fpsReported = true;
+            this.callbacks.onFpsLow();
+          }
+        }
+      }
+    }
+  }
+}
