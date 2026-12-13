@@ -1,5 +1,28 @@
 # 🏮 2027 신년 소원 등불 광장
 
+<div align="center">
+
+### 👉 지금 바로 체험하기 → **[lantern-plaza-2027.vercel.app](https://lantern-plaza-2027.vercel.app)** 👈
+
+[![Live Demo](https://img.shields.io/badge/LIVE%20DEMO-지금%20체험하기-e8b23f?style=for-the-badge&labelColor=1b2140)](https://lantern-plaza-2027.vercel.app)
+[![2027 신년](https://img.shields.io/badge/2027-신년-1b2140?style=for-the-badge)](https://lantern-plaza-2027.vercel.app)
+[![소원 등불](https://img.shields.io/badge/소원%20등불-띄우기-e8b23f?style=for-the-badge&labelColor=1b2140)](https://lantern-plaza-2027.vercel.app)
+[![포춘쿠키](https://img.shields.io/badge/포춘쿠키-오늘의%20행운-c2603f?style=for-the-badge&labelColor=1b2140)](https://lantern-plaza-2027.vercel.app)
+
+<a href="https://lantern-plaza-2027.vercel.app"><img src="screenshots/02_plaza_desktop.png" width="800" alt="2027 신년 소원 등불 광장 — 밤하늘 소원 등불 광장 (데스크톱)"></a>
+
+<table>
+<tr>
+<td align="center"><a href="https://lantern-plaza-2027.vercel.app"><img src="screenshots/08_plaza_mobile.png" width="200" alt="모바일 광장"></a><br><sub>모바일 광장</sub></td>
+<td align="center"><a href="https://lantern-plaza-2027.vercel.app"><img src="screenshots/18_gender_compare.png" width="200" alt="캐릭터 성별 선택"></a><br><sub>캐릭터 선택</sub></td>
+<td align="center"><a href="https://lantern-plaza-2027.vercel.app"><img src="screenshots/24_fortune_no_x.png" width="200" alt="포춘쿠키"></a><br><sub>포춘쿠키</sub></td>
+</tr>
+</table>
+
+**로그인이 필요 없습니다. 링크만 누르면 10초 만에 내 소원 등불을 띄우고, 포춘쿠키로 오늘의 행운을 뽑을 수 있어요.**
+
+</div>
+
 로그인 없이 링크로 들어와 밤하늘에 내 소원 등불을 띄우고, 다른 사람의 등불을 읽으며 응원 불꽃을 보내는 **2D 웹 광장** MVP입니다.
 `downloads/01_lantern_plaza_spec.md` 스펙대로 구현했고, 모든 그래픽은 **HTML5 Canvas 2D 코드**, 모든 소리는 **Web Audio API 합성**입니다. 외부 이미지·음원 파일은 쓰지 않습니다.
 
