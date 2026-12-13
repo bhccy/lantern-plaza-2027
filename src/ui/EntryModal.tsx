@@ -109,8 +109,10 @@ export function EntryModal({ initial, onEnter }: Props) {
               maxLength={12}
               placeholder="예: 겨울나그네 (비우면 익명)"
               onChange={(e) => {
-                setNickname(e.target.value);
-                setError(null);
+                const value = e.target.value;
+                setNickname(value);
+                const check = value.trim() ? validateNickname(value) : null;
+                setError(check && !check.ok ? check.message : null);
               }}
               aria-label="닉네임 (1~12자)"
             />

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { drawShareCard, downloadShareCard, xShareUrl, type ShareCardOptions } from '../share/drawShareCard';
+import { drawShareCard, downloadShareCard, type ShareCardOptions } from '../share/drawShareCard';
 import { gameStore } from '../game/store';
 
 interface Props {
@@ -56,19 +56,6 @@ export function ShareCardButton(props: Props) {
       >
         {busy ? '만드는 중…' : props.label ?? '인증샷 저장'}
       </button>
-      <a
-        className="btn btn-ghost btn-small"
-        href={xShareUrl(
-          props.mode === 'fortune' && props.fortune
-            ? `2027년 소원 등불 광장에서 오늘의 운세를 뽑았어요. "${props.fortune.text}"`
-            : `2027년 소원 등불 광장에 소원을 띄웠어요. "${props.message ?? ''}"`,
-        )}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label="X(트위터)로 공유"
-      >
-        X로 공유
-      </a>
       {lastUrl && (
         <a className="link-small" href={lastUrl} target="_blank" rel="noopener noreferrer" download>
           방금 만든 이미지 다시 열기

@@ -320,9 +320,3 @@ export function downloadShareCard(blob: Blob, nickname: string): { downloaded: b
   return { downloaded, url };
 }
 
-/** X 공유 링크 (미니앱에서도 동작하도록 <a href> 로 쓴다) */
-export function xShareUrl(text: string): string {
-  return `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(
-    'https://lp.wish',
-  )}`;
-}

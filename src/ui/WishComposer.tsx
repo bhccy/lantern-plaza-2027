@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { LIMITS } from '../game/constants';
+import { validateMessage } from '../lib/profanity';
 
 interface Props {
   remaining: number;
@@ -21,7 +22,11 @@ export function WishComposer({ remaining, submitting, error, onClose, onSubmit }
   }, []);
 
   const count = message.trim().length;
-  const canSubmit = count >= LIMITS.messageMin && count <= LIMITS.messageMax && remaining > 0 && !submitting;
+  // 입력하는 즉시 금칙어 검사 (서버 검사와 같은 규칙의 1차 검사)
+  const live = count >= LIMITS.messageMin ? validateMessage(message) : null;
+  const liveError = live && !live.ok ? live.message : null;
+  const canSubmit =
+    count >= LIMITS.messageMin && count <= LIMITS.messageMax && remaining > 0 && !submitting && !liveError;
 
   const addChip = (chip: string) => {
     setMessage((prev) => {
@@ -73,7 +78,7 @@ export function WishComposer({ remaining, submitting, error, onClose, onSubmit }
         </div>
 
         <p className="hint-text">하루에 3개까지 띄울 수 있어요.</p>
-        {error && <p className="error-text">{error}</p>}
+        {(liveError || error) && <p className="error-text">{liveError ?? error}</p>}
 
         <div className="sheet-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>

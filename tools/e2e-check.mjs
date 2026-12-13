@@ -225,6 +225,7 @@ function check(name, ok, detail = '') {
   check('포춘쿠키 결과', (await page.locator('.fortune-title').count()) === 1, await page.locator('.fortune-title').innerText());
 
   // 오늘의 행운 아이템(쿠팡 파트너스)
+  check('X 공유 버튼 제거', (await page.locator('a[aria-label="X(트위터)로 공유"]').count()) === 0);
   const luckyHref = await page.locator('.lucky-cta').getAttribute('href');
   const luckyDisclosure = await page.locator('.lucky-disclosure').innerText();
   check('행운 아이템 카드 표시', (await page.locator('.lucky').count()) === 1, await page.locator('.lucky-name').innerText());
@@ -373,6 +374,51 @@ function check(name, ok, detail = '') {
   const composerOpen = await v.page.locator('.wish-textarea').count();
   await v.page.screenshot({ path: `${OUT}/lp_51_limit_blocked.png` });
   check('4번째 작성 차단', composerOpen === 0 || toastText.includes('3개까지'), `toast="${toastText}" composer=${composerOpen}`);
+
+  // ── 금칙어·성적 표현 필터 ──────────────────────────────
+  const f = await newPage(browser, { viewport: { width: 420, height: 820 }, deviceScaleFactor: 2 });
+  const fp = f.page;
+  await fp.goto(base, { waitUntil: 'load' });
+  await fp.waitForTimeout(1200);
+  const nickInput = 'input[aria-label="닉네임 (1~12자)"]';
+  await fp.fill(nickInput, '씨발');
+  await fp.waitForTimeout(300);
+  const n1 = await fp.locator('.entry-card .error-text').innerText().catch(() => '');
+  check('닉네임 비속어 차단', n1.includes('비속어'), n1);
+  await fp.fill(nickInput, 'f.u.c.k');
+  await fp.waitForTimeout(300);
+  const n2 = await fp.locator('.entry-card .error-text').innerText().catch(() => '');
+  check('닉네임 우회 표기 차단(f.u.c.k)', n2.includes('비속어'), n2);
+  await fp.click('button:has-text("광장으로 들어가기")');
+  await fp.waitForTimeout(600);
+  check('비속어 닉네임 입장 불가', (await fp.locator('.entry-card').count()) === 1);
+  await fp.screenshot({ path: `${OUT}/lp_52_nickname_blocked.png` });
+  await fp.fill(nickInput, '금칙어검사');
+  await fp.waitForTimeout(200);
+  await fp.click('button:has-text("광장으로 들어가기")');
+  await fp.waitForTimeout(1300);
+  await fp.keyboard.press('e');
+  await fp.waitForTimeout(600);
+  const bad = [
+    ['ㅅㅂ 오늘 진짜 짜증난다', '초성 욕설'],
+    ['f u c k this day', '영어 욕설 우회'],
+    ['오늘은 섹스 얘기나 할까', '성적 표현'],
+  ];
+  for (const [text, label] of bad) {
+    await fp.fill('.wish-textarea', text);
+    await fp.waitForTimeout(250);
+    const err = await fp.locator('.sheet .error-text').innerText().catch(() => '');
+    const disabled = await fp.locator('button:has-text("등불 띄우기")').isDisabled();
+    check(`소원 문구 차단 — ${label}`, err.includes('비속어') && disabled, `err="${err}" disabled=${disabled}`);
+  }
+  await fp.screenshot({ path: `${OUT}/lp_53_message_blocked.png` });
+  await fp.fill('.wish-textarea', '2027년에는 책을 열 권 읽고 싶어요.');
+  await fp.waitForTimeout(250);
+  const okDisabled = await fp.locator('button:has-text("등불 띄우기")').isDisabled();
+  const okErr = await fp.locator('.sheet .error-text').count();
+  check('정상 문구는 통과', !okDisabled && okErr === 0, `disabled=${okDisabled} err=${okErr}`);
+  await fp.keyboard.press('Escape');
+  await fp.waitForTimeout(300);
 
   // ── 단일 HTML(미니앱) — file:// 로 오프라인 동작 ────────
   const s = await newPage(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });

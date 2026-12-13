@@ -41,10 +41,12 @@ VITE_SUPABASE_ANON_KEY=
 1. Supabase 프로젝트 생성 → **SQL Editor** 에 `supabase/migrations/0001_init.sql` 전체를 붙여 실행.
    → `wishes` / `cheers` / `blocked_words` 테이블, RLS 정책, `create_wish` · `cheer_wish` RPC, 금칙어 시드가 생성됩니다.
 2. 이어서 `supabase/migrations/0002_gender_ranking.sql` 전체를 실행.
-   → `wishes.avatar_gender`(female/male) 컬럼, 성별 인자를 받는 `create_wish`, 응원 불꽃 랭킹 `wish_ranking(limit)`, 내 소원 조회 `my_wishes(device_id)` RPC 가 추가됩니다.
-3. **Project Settings > API** 에서 Project URL 과 anon key(또는 publishable key)를 `.env.local` 에 넣습니다.
-4. `npm run dev` → 상단 `데모 모드` 배지가 사라지면 연결된 것입니다.
-5. 두 개의 브라우저(시크릿 창 1개)로 열어 한쪽에서 소원을 띄우면 다른 쪽 하늘에 1초 안에 등불이 추가되고, 응원 불꽃 카운트가 갱신됩니다.
+   → `wishes.avatar_gender`(female/male) 컬럼, 성별 인자를 받는 `create_wish`, 응원 불꽃 랭킹 `wish_ranking(limit)`, 내 소원 조회 `my_wishes(device_id)` RPC, 실시간 publication 이 추가됩니다.
+3. `supabase/migrations/0003_profanity.sql` 전체를 실행.
+   → `normalize_text()` · `contains_blocked()` 함수와 비속어·성적 표현 금칙어 시드가 추가되고, `create_wish` 가 닉네임·문구 모두 서버에서 차단합니다.
+4. **Project Settings > API** 에서 Project URL 과 anon key(또는 publishable key)를 `.env.local` 에 넣습니다.
+5. `npm run dev` → 상단 `데모 모드` 배지가 사라지면 연결된 것입니다.
+6. 두 개의 브라우저(시크릿 창 1개)로 열어 한쪽에서 소원을 띄우면 다른 쪽 하늘에 1초 안에 등불이 추가되고, 응원 불꽃 카운트가 갱신됩니다.
 
 > 스펙의 기본 SQL 은 `wishes` · `cheers` · `blocked_words` 와 RPC, RLS 만 정의합니다. 여기에 **하루 3개 상한(KST 자정 리셋)** 과 **24시간 내 같은 문구 금지** 검사를 `create_wish` 안에 추가해 두었습니다(6.4 스팸 방지 항목).
 
@@ -130,12 +132,13 @@ npm run build:miniapp   # → miniapp/index.html (JS·CSS 인라인)
 - **F4 밤하늘 등불** — 최근 200개, 결정론적 흔들림(bob/drift), 화면 밖은 그리지 않음, 내 등불은 흰 링 + 닉네임 라벨.
 - **F5 등불 클릭 → 소원 카드** — 히트박스 등불 반경×1.4(터치 최소 44px), 응원 불꽃 1기기 1회, 낙관적 UI + 실패 시 롤백.
 - **F6 포춘쿠키** — `hash(dateKST + deviceId)` 로 그날 운세 고정, 40개 문구, 1.2초 연출, 하루 1회. 결과 아래에 오늘의 행운 아이템(쿠팡 파트너스) 카드 표시.
-- **F7 인증샷 PNG** — 1080×1350(4:5), Canvas 직접 그리기, `toBlob` → 실패 시 `toDataURL` 폴백, 최대 3줄 자동 줄바꿈, X 공유 링크.
+- **F7 인증샷 PNG** — 1080×1350(4:5), Canvas 직접 그리기, `toBlob` → 실패 시 `toDataURL` 폴백, 최대 3줄 자동 줄바꿈. 저장(다운로드)만 제공하고 SNS 공유 버튼은 두지 않습니다(2026-12-13 사용자 요청으로 X 공유 제거).
 - **F8 앰비언트 사운드** — 파도(노이즈+lowpass+LFO) / 바람(bandpass+LFO) / 잔불(노이즈 버스트, 가로등 근처에서만) 3레이어. 기본 OFF, 첫 사용자 제스처에서 `ctx.resume()`, 토글 0.4초 페이드, 탭 백그라운드 시 음소거.
 - **F9 데모 모드** — 환경변수 없으면 `localStorage`(`lp_wishes`, `lp_cheers`)로 전체 기능 동작 + `데모 모드` 배지.
 - **F10 OG 메타** — `index.html` 에 OG/Twitter 메타, `og:url`·`og:image` 는 `https://lantern-plaza-2027.vercel.app` 절대 URL, `public/og.png` (코드 생성).
 - **F11 캐릭터 성별** — 입장 모달의 `여자 / 남자` 칩. `drawAvatar()` 가 성별에 따라 앞머리(가르마)·눈매(크기·속눈썹)·눈썹·볼터치·입 모양·모자 색을 구분하고, 소원에는 `avatar_gender` 로 저장돼 랭킹·내 소원 아바타에도 반영됩니다.
 - **F12 응원 불꽃 랭킹 · 내 소원** — HUD 의 `🔥 응원 랭킹` 은 불꽃 많은 순 TOP 20(동률이면 먼저 올린 순, 행을 누르면 소원 카드로 이동), `🏮 내 소원` 은 이 기기에서 올린 소원과 각 소원이 받은 불꽃 수·합계를 보여 줍니다(기기 ID 기준, 실시간 불꽃 수 반영).
+- **F13 비속어·성적 표현 필터** — 닉네임(입장 모달)과 소원 문구(작성 시트)를 클라이언트에서 즉시 검사해 안내 문구로 막고, 같은 규칙을 Supabase `create_wish` RPC 가 서버에서 한 번 더 검사합니다(`normalize_text` + `contains_blocked`). NFKC 정규화(전각·호환 자모), 소문자, 제로폭 문자, 숫자·기호·공백 삽입, leet 치환(0→o, 1→i, @→a …), 늘어쓰기 같은 우회 표기를 정규화한 뒤 한국어·자모·영어 금칙어 목록과 대조합니다.
 - **X1 미구현** — 계정/로그인, 채팅, 댓글, 팔로우.
 
 ## 성능·접근성
@@ -164,13 +167,14 @@ npm run build:miniapp   # → miniapp/index.html (JS·CSS 인라인)
 
 ## 검수 결과 (2026-12-13)
 
-`npm run build` · `npm run build:miniapp` 통과. 헤드리스 Chromium(Playwright)으로 `dist`를 실제로 띄워 43개 항목을 자동 확인했고(`tools/e2e-check.mjs`), 스크린샷은 `browser/` 에 남겼다. 전 항목 통과.
+`npm run build` · `npm run build:miniapp` 통과. 헤드리스 Chromium(Playwright)으로 `dist`를 실제로 띄워 51개 항목을 자동 확인했고(`tools/e2e-check.mjs`), 스크린샷은 `browser/` 에 남겼다. 전 항목 통과.
 
 - 입장 모달 → 성별(여자/남자) 선택 · 아바타 미리보기 → 광장 진입(HUD·데모 배지), 키보드 이동, 조이스틱·탭 이동
 - 응원 불꽃 랭킹 TOP 20(불꽃 내림차순·아바타 표시·행 클릭 → 소원 카드), 내 소원 빈 상태/1건·받은 불꽃 수
 - 소원 작성(칩·글자수·1자 차단·60자 초과 차단) → 등불 띄우기 연출 → 내 소원 카드
 - 등불 클릭 → 소원 카드 → 응원 불꽃 1회 전송/재전송 차단, 하루 3개 한도와 4번째 차단 문구
-- 포춘쿠키 결정론 결과, 인증샷 **1080×1350 PNG** 다운로드(586KB) 및 육안 확인
+- 포춘쿠키 결정론 결과, 인증샷 **1080×1350 PNG** 다운로드 및 육안 확인, X 공유 버튼 없음
+- 닉네임·소원 문구 금칙어 차단(씨발·f.u.c.k·ㅅㅂ·섹스)과 정상 문구 통과
 - 데스크톱 1280×800 · 모바일 390×844 · 320px 폭(가로 넘침 없음)
 - 단일 HTML을 `file://` 로 열어 외부 요청 0건·콘솔 에러 0건으로 동작
 

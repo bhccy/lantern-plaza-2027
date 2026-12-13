@@ -24,7 +24,7 @@ export class WishError extends Error {
 
 export const ERROR_MESSAGES: Record<string, string> = {
   rate_limited: '오늘은 3개까지 띄울 수 있어요.',
-  blocked_word: '쓸 수 없는 단어가 들어 있어요.',
+  blocked_word: '비속어나 성적인 표현, 광고성 문구는 쓸 수 없어요.',
   invalid_message: '2자 이상 60자 이하로 써 주세요.',
   invalid_nickname: '닉네임은 1~12자로 정해 주세요.',
   duplicate_message: '같은 소원을 하루에 두 번 띄울 수는 없어요.',
