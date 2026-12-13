@@ -5,9 +5,11 @@ interface Props {
   onToggleSound: () => void;
   onFortune: () => void;
   onWrite: () => void;
+  onRanking: () => void;
+  onMyWishes: () => void;
 }
 
-export function HUD({ demo, soundOn, remaining, onToggleSound, onFortune, onWrite }: Props) {
+export function HUD({ demo, soundOn, remaining, onToggleSound, onFortune, onWrite, onRanking, onMyWishes }: Props) {
   return (
     <>
       <header className="hud-top">
@@ -26,6 +28,14 @@ export function HUD({ demo, soundOn, remaining, onToggleSound, onFortune, onWrit
           )}
         </div>
         <div className="hud-actions">
+          <button type="button" className="icon-btn" onClick={onRanking} aria-label="응원 불꽃 랭킹 보기">
+            <span aria-hidden="true">🔥</span>
+            <span className="icon-label">응원 랭킹</span>
+          </button>
+          <button type="button" className="icon-btn" onClick={onMyWishes} aria-label="내 소원 보기">
+            <span aria-hidden="true">🏮</span>
+            <span className="icon-label">내 소원</span>
+          </button>
           <button type="button" className="icon-btn" onClick={onFortune} aria-label="오늘의 운세 보기">
             <span aria-hidden="true">🥠</span>
             <span className="icon-label">오늘의 운세</span>

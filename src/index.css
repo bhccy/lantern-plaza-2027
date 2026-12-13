@@ -1147,3 +1147,236 @@ a.btn {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ── 패널(응원 랭킹 · 내 소원) ─────────────────────────── */
+.panel-card {
+  width: 100%;
+  max-width: 460px;
+  max-height: min(84vh, 720px);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 16px 14px;
+  border-radius: 24px;
+  border: 1px solid var(--panel-line);
+  background: linear-gradient(180deg, rgba(28, 37, 68, 0.97), rgba(13, 18, 38, 0.98));
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  animation: rise-in 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.panel-sub {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.panel-sub strong {
+  color: var(--amber-2);
+  font-weight: 800;
+}
+
+.panel-note {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.panel-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 26px 8px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.panel-empty p {
+  margin: 0;
+}
+
+.rank-list,
+.my-wish-list {
+  list-style: none;
+  margin: 12px 0 4px;
+  padding: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+}
+
+.rank-row,
+.my-wish-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  text-align: left;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.rank-row:hover,
+.my-wish-row:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.rank-row:active,
+.my-wish-row:active {
+  transform: scale(0.995);
+}
+
+.rank-row.is-top {
+  background: linear-gradient(90deg, rgba(255, 183, 77, 0.14), rgba(255, 255, 255, 0.04));
+  border-color: rgba(255, 183, 77, 0.28);
+}
+
+.rank-badge {
+  flex: 0 0 24px;
+  width: 24px;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--muted);
+}
+
+.rank-row.is-top .rank-badge {
+  font-size: 18px;
+}
+
+.rank-body,
+.my-wish-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.rank-nick {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rank-dot {
+  flex: 0 0 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 6px currentColor;
+}
+
+.rank-message {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.rank-cheers,
+.my-wish-cheers {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #ffd08a;
+}
+
+.rank-footnote {
+  text-align: center;
+}
+
+.mini-avatar {
+  flex: 0 0 auto;
+  border-radius: 11px;
+  background: radial-gradient(circle at 50% 35%, rgba(255, 214, 160, 0.16), rgba(10, 15, 34, 0.14));
+}
+
+.my-wish-text {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.my-wish-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.panel-foot .panel-note {
+  margin: 0;
+}
+
+.gender-row .gender-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+}
+
+@media (max-width: 430px) {
+  .panel-card {
+    padding: 16px 12px 12px;
+    border-radius: 22px;
+  }
+
+  .rank-row,
+  .my-wish-row {
+    padding: 6px 8px;
+  }
+}
+
+@media (max-height: 640px) {
+  .panel-card {
+    max-height: calc(100vh - 24px);
+  }
+}

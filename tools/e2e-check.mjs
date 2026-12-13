@@ -115,13 +115,48 @@ function check(name, ok, detail = '') {
   await page.click('button[aria-label="코트 색 딥 플럼"]');
   await page.click('button[aria-label="살색 라일락 톤"]');
   await page.waitForTimeout(300);
+  check('캐릭터 성별 선택 UI', (await page.locator('.gender-chip').count()) === 2);
+  check('아바타 미리보기 캔버스', (await page.locator('.avatar-preview').count()) === 1);
+  await page.screenshot({ path: `${OUT}/lp_02a_entry_female.png` });
+  await page.click('button[aria-label="캐릭터 남자"]');
+  await page.waitForTimeout(500);
   await page.screenshot({ path: `${OUT}/lp_02_entry_filled.png` });
+  check('남자 캐릭터 선택', (await page.getAttribute('button[aria-label="캐릭터 남자"]', 'aria-pressed')) === 'true');
 
   await page.click('button:has-text("광장으로 들어가기")');
   await page.waitForTimeout(1300);
   await page.screenshot({ path: `${OUT}/lp_03_plaza_desktop.png` });
   check('광장 진입 후 HUD', (await page.locator('.hud-top').count()) === 1);
   check('데모 모드 배지 표시', (await page.locator('.demo-badge').count()) === 1);
+
+  // ── 응원 불꽃 랭킹 ────────────────────────────────────
+  await page.click('button[aria-label="응원 불꽃 랭킹 보기"]');
+  await page.waitForSelector('.rank-row', { timeout: 8000 });
+  const rankCount = await page.locator('.rank-row').count();
+  const rankCheers = await page.locator('.rank-cheers').allInnerTexts();
+  const nums = rankCheers.map((t) => Number(t.replace(/[^0-9]/g, '')));
+  check('랭킹 목록 표시', rankCount >= 10, `${rankCount}건`);
+  check(
+    '랭킹 불꽃 내림차순',
+    nums.every((n, i) => i === 0 || nums[i - 1] >= n),
+    nums.slice(0, 4).join(','),
+  );
+  check('랭킹 아바타(성별 구분) 표시', (await page.locator('.rank-row .mini-avatar').count()) === rankCount);
+  await page.screenshot({ path: `${OUT}/lp_03a_ranking.png` });
+  await page.locator('.rank-row').first().click();
+  await page.waitForTimeout(500);
+  check('랭킹 항목 → 소원 카드', (await page.locator('.wish-card').count()) === 1);
+  await page.screenshot({ path: `${OUT}/lp_03b_ranking_pick.png` });
+  await page.click('button.btn-ghost:has-text("닫기")');
+  await page.waitForTimeout(400);
+
+  // ── 내 소원 (아직 없음) ───────────────────────────────
+  await page.click('button[aria-label="내 소원 보기"]');
+  await page.waitForTimeout(900);
+  check('내 소원 빈 상태', (await page.locator('.my-wishes-card .panel-empty').count()) === 1);
+  await page.screenshot({ path: `${OUT}/lp_03c_my_wishes_empty.png` });
+  await page.click('button[aria-label="내 소원 닫기"]');
+  await page.waitForTimeout(400);
 
   // 이동 (키보드) → 발자국/카메라
   await page.keyboard.down('d');
@@ -152,6 +187,17 @@ function check(name, ok, detail = '') {
   await page.waitForTimeout(2200);
   await page.screenshot({ path: `${OUT}/lp_08_my_wish.png` });
   check('내 소원 카드 표시', (await page.locator('.my-wish-float').count()) === 1);
+
+  // ── 내 소원 목록 (1건 · 받은 불꽃 확인) ────────────────
+  await page.click('button[aria-label="내 소원 보기"]');
+  await page.waitForTimeout(900);
+  const myRows = await page.locator('.my-wish-row').count();
+  const myCheer = myRows ? await page.locator('.my-wish-cheers').first().innerText() : '';
+  check('내 소원 목록에 내가 띄운 소원', myRows >= 1, `${myRows}건`);
+  check('내 소원 받은 불꽃 수 표시', /\d/.test(myCheer), myCheer);
+  await page.screenshot({ path: `${OUT}/lp_08a_my_wishes.png` });
+  await page.click('button[aria-label="내 소원 닫기"]');
+  await page.waitForTimeout(400);
 
   // 등불 클릭 → 소원 카드
   const opened = await clickAnyLantern(page);
@@ -238,6 +284,12 @@ function check(name, ok, detail = '') {
   await enterPlaza(mp, '모바일여행자');
   await mp.screenshot({ path: `${OUT}/lp_21_plaza_mobile.png` });
   check('모바일 조이스틱 표시', await mp.locator('.joystick').isVisible());
+  await mp.click('button[aria-label="응원 불꽃 랭킹 보기"]');
+  await mp.waitForSelector('.rank-row', { timeout: 8000 });
+  await mp.screenshot({ path: `${OUT}/lp_23a_ranking_mobile.png` });
+  check('모바일 랭킹 패널', (await mp.locator('.rank-row').count()) > 0);
+  await mp.click('button[aria-label="랭킹 닫기"]');
+  await mp.waitForTimeout(400);
   // 조이스틱 드래그
   const jb = await mp.locator('.joystick').boundingBox();
   if (jb) {

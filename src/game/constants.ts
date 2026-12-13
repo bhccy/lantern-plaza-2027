@@ -96,6 +96,12 @@ export const COAT_TONES: { hex: string; label: string }[] = [
 export const BODY_COLORS: readonly string[] = BODY_TONES.map((t) => t.hex);
 export const COAT_COLORS: readonly string[] = COAT_TONES.map((t) => t.hex);
 
+export type GenderKey = 'female' | 'male';
+export const GENDERS: { key: GenderKey; label: string; emoji: string }[] = [
+  { key: 'female', label: '여자', emoji: '👧' },
+  { key: 'male', label: '남자', emoji: '👦' },
+];
+
 export type HatKey = 'beanie' | 'earmuffs' | 'tophat';
 export const HATS: { key: HatKey; label: string }[] = [
   { key: 'beanie', label: '비니' },

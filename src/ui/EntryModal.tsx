@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { BODY_TONES, COAT_TONES, HATS, LANTERN_COLOR_KEYS, LANTERN_COLORS } from '../game/constants';
-import type { HatKey, LanternColorKey } from '../game/constants';
+import { BODY_TONES, COAT_TONES, GENDERS, HATS, LANTERN_COLOR_KEYS, LANTERN_COLORS } from '../game/constants';
+import type { GenderKey, HatKey, LanternColorKey } from '../game/constants';
 import type { Profile } from '../game/types';
 import { drawAvatar } from '../game/renderer';
 import { DEFAULT_PROFILE, randomAnonymousNickname, randomAvatarSeed } from '../lib/device';
@@ -38,6 +38,7 @@ function AvatarPreview({ profile }: { profile: Profile }) {
 
 export function EntryModal({ initial, onEnter }: Props) {
   const [nickname, setNickname] = useState(initial?.nickname ?? '');
+  const [gender, setGender] = useState<GenderKey>(initial?.gender ?? 'female');
   const [bodyColor, setBodyColor] = useState(initial?.bodyColor ?? DEFAULT_PROFILE.bodyColor);
   const [coatColor, setCoatColor] = useState(initial?.coatColor ?? DEFAULT_PROFILE.coatColor);
   const [hat, setHat] = useState<HatKey>(initial?.hat ?? 'beanie');
@@ -75,7 +76,7 @@ export function EntryModal({ initial, onEnter }: Props) {
     return () => el.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const profile: Profile = { nickname, bodyColor, coatColor, hat, lanternColor, avatarSeed: initial?.avatarSeed ?? 0 };
+  const profile: Profile = { nickname, gender, bodyColor, coatColor, hat, lanternColor, avatarSeed: initial?.avatarSeed ?? 0 };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,6 +122,23 @@ export function EntryModal({ initial, onEnter }: Props) {
             </div>
             <div className="entry-options">
               <div className="option-group">
+                <span className="field-label">캐릭터</span>
+                <div className="chip-row gender-row" role="group" aria-label="캐릭터 성별 고르기">
+                  {GENDERS.map((g) => (
+                    <button
+                      key={g.key}
+                      type="button"
+                      className={`chip gender-chip ${gender === g.key ? 'is-on' : ''}`}
+                      onClick={() => setGender(g.key)}
+                      aria-pressed={gender === g.key}
+                      aria-label={`캐릭터 ${g.label}`}
+                    >
+                      <span aria-hidden="true">{g.emoji}</span> {g.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="option-group">
                 <span className="field-label">모자</span>
                 <div className="chip-row">
                   {HATS.map((h) => (
@@ -136,7 +154,7 @@ export function EntryModal({ initial, onEnter }: Props) {
                   ))}
                 </div>
               </div>
-              <p className="entry-hint">코트와 살색은 아래에서 골라 보세요.</p>
+              <p className="entry-hint">성별에 따라 머리·눈매·볼터치가 달라져요. 코트와 살색은 아래에서 골라 보세요.</p>
             </div>
           </div>
 

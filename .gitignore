@@ -17,3 +17,6 @@ Thumbs.db
 # 에디터
 .vscode/
 .idea/
+
+# 아바타 검수용 번들(생성물)
+tools/lab.js

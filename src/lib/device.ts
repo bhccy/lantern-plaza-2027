@@ -1,4 +1,4 @@
-import { STORAGE_KEYS } from '../game/constants';
+import { STORAGE_KEYS, GENDERS } from '../game/constants';
 import type { Profile } from '../game/types';
 import { HATS, LANTERN_COLOR_KEYS, BODY_COLORS, COAT_COLORS } from '../game/constants';
 
@@ -26,6 +26,7 @@ export function getDeviceId(): string {
 
 export const DEFAULT_PROFILE: Profile = {
   nickname: '',
+  gender: 'female',
   bodyColor: BODY_COLORS[0],
   coatColor: COAT_COLORS[0],
   hat: 'beanie',
@@ -40,6 +41,7 @@ export function loadProfile(): Profile | null {
     const parsed = JSON.parse(raw) as Partial<Profile>;
     return {
       nickname: typeof parsed.nickname === 'string' ? parsed.nickname : '',
+      gender: GENDERS.some((g) => g.key === parsed.gender) ? (parsed.gender as Profile['gender']) : 'female',
       bodyColor: parsed.bodyColor ?? DEFAULT_PROFILE.bodyColor,
       coatColor: parsed.coatColor ?? DEFAULT_PROFILE.coatColor,
       hat: HATS.some((h) => h.key === parsed.hat) ? (parsed.hat as Profile['hat']) : 'beanie',

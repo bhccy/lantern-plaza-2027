@@ -1,10 +1,11 @@
 import { supabase, isDemoMode } from '../lib/supabase';
-import type { LanternColorKey } from '../game/constants';
+import type { GenderKey, LanternColorKey } from '../game/constants';
 import type { Wish } from '../game/types';
 
 export interface PresenceAvatar {
   key: string;
   nickname: string;
+  gender: GenderKey;
   bodyColor: string;
   coatColor: string;
   hat: string;
@@ -21,6 +22,7 @@ function toWish(row: Record<string, unknown>): Wish {
     message: String(row.message ?? ''),
     lanternColor: (row.lantern_color as LanternColorKey) ?? 'amber',
     avatarSeed: Number(row.avatar_seed ?? 0),
+    avatarGender: row.avatar_gender === 'male' ? 'male' : 'female',
     x: Number(row.x ?? 0.5),
     y: Number(row.y ?? 0.75),
     cheers: Number(row.cheers ?? 0),
@@ -78,6 +80,7 @@ export class PlazaPresence {
           next.set(key, {
             key,
             nickname: String(meta.nickname ?? ''),
+            gender: meta.gender === 'male' ? 'male' : 'female',
             bodyColor: String(meta.bodyColor ?? '#F2C6A0'),
             coatColor: String(meta.coatColor ?? '#2F3B4C'),
             hat: String(meta.hat ?? 'beanie'),

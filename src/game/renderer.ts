@@ -144,6 +144,7 @@ export function drawAvatar(
   const rm = opts.reducedMotion ? 0.35 : 1;
   const dirY = opts.dirY ?? 1;
   const seed = Math.abs(profile.avatarSeed || 0) % 997;
+  const isMale = profile.gender === 'male';
 
   // ── 색 ────────────────────────────────────────────────
   const accent = LANTERN_COLORS[profile.lanternColor] ?? '#FFB74D';
@@ -161,7 +162,17 @@ export function drawAvatar(
   const mittenLo = '#9E3F49';
   const boot = '#3B3340';
   const bootLo = '#28222E';
-  const hatMain = profile.hat === 'earmuffs' ? '#E9A9B1' : profile.hat === 'tophat' ? '#23232E' : '#B4474F';
+  const hatMain = isMale
+    ? profile.hat === 'earmuffs'
+      ? '#7FA0C8'
+      : profile.hat === 'tophat'
+        ? '#23232E'
+        : '#33506E'
+    : profile.hat === 'earmuffs'
+      ? '#E9A9B1'
+      : profile.hat === 'tophat'
+        ? '#23232E'
+        : '#B4474F';
   const hatLo = shade(hatMain, -0.16);
 
   // ── 움직임 ────────────────────────────────────────────
@@ -358,34 +369,74 @@ export function drawAvatar(
 
   // ── 앞머리 ────────────────────────────────────────────
   ctx.fillStyle = hair;
-  ctx.beginPath();
-  ctx.moveTo(-17.6, -60.5);
-  ctx.quadraticCurveTo(-16.4, -70.5, -8, -74.2);
-  ctx.quadraticCurveTo(0, -76.6, 8, -74.2);
-  ctx.quadraticCurveTo(16.4, -70.5, 17.6, -60.5);
-  ctx.quadraticCurveTo(15.2, -63.4, 11.4, -64.6);
-  ctx.quadraticCurveTo(6, -61.2, 3.2, -64.8);
-  ctx.quadraticCurveTo(0, -61.4, -3.2, -64.8);
-  ctx.quadraticCurveTo(-6, -61.2, -11.4, -64.6);
-  ctx.quadraticCurveTo(-15.2, -63.4, -17.6, -60.5);
-  ctx.closePath();
-  ctx.fill();
-  // 머리카락 결
-  ctx.strokeStyle = tint(hairHi, 0.85);
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(-6, -73.2);
-  ctx.quadraticCurveTo(-9, -69, -10.6, -65.6);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(5.5, -73.6);
-  ctx.quadraticCurveTo(8.4, -69.6, 9.6, -66.4);
-  ctx.stroke();
+  if (isMale) {
+    // 남자: 옆으로 넘긴 짧은 단정한 앞머리
+    ctx.beginPath();
+    ctx.moveTo(-17.8, -60.2);
+    ctx.quadraticCurveTo(-18.4, -72.6, -6.6, -75.2);
+    ctx.quadraticCurveTo(2.8, -77.2, 10.8, -73.8);
+    ctx.quadraticCurveTo(17.4, -70.8, 18.0, -61.2);
+    ctx.quadraticCurveTo(15.2, -64.4, 9.6, -66.0);
+    ctx.quadraticCurveTo(3.2, -67.8, -1.4, -66.4);
+    ctx.quadraticCurveTo(-6.2, -65.0, -9.0, -62.6);
+    ctx.quadraticCurveTo(-13.6, -63.6, -17.8, -60.2);
+    ctx.closePath();
+    ctx.fill();
+    // 가르마 결
+    ctx.strokeStyle = tint(hairHi, 0.85);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-4.6, -74.8);
+    ctx.quadraticCurveTo(-2.2, -70.6, 3.4, -69.2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-4.6, -74.8);
+    ctx.quadraticCurveTo(-8.6, -70.2, -11.4, -65.4);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(-17.6, -60.5);
+    ctx.quadraticCurveTo(-16.4, -70.5, -8, -74.2);
+    ctx.quadraticCurveTo(0, -76.6, 8, -74.2);
+    ctx.quadraticCurveTo(16.4, -70.5, 17.6, -60.5);
+    ctx.quadraticCurveTo(15.2, -63.4, 11.4, -64.6);
+    ctx.quadraticCurveTo(6, -61.2, 3.2, -64.8);
+    ctx.quadraticCurveTo(0, -61.4, -3.2, -64.8);
+    ctx.quadraticCurveTo(-6, -61.2, -11.4, -64.6);
+    ctx.quadraticCurveTo(-15.2, -63.4, -17.6, -60.5);
+    ctx.closePath();
+    ctx.fill();
+    // 머리카락 결
+    ctx.strokeStyle = tint(hairHi, 0.85);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-6, -73.2);
+    ctx.quadraticCurveTo(-9, -69, -10.6, -65.6);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(5.5, -73.6);
+    ctx.quadraticCurveTo(8.4, -69.6, 9.6, -66.4);
+    ctx.stroke();
+  }
+
+  // ── 눈썹 (남자만 또렷하게) ─────────────────────────────
+  if (isMale) {
+    ctx.strokeStyle = shade(hair, -0.1);
+    ctx.lineWidth = 1.9;
+    ctx.lineCap = 'round';
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.moveTo(side * 4.2, -62.6);
+      ctx.quadraticCurveTo(side * 7.2, -63.8, side * 10.2, -62.8);
+      ctx.stroke();
+    }
+  }
 
   // ── 눈 ────────────────────────────────────────────────
   const eyeY = -55.4;
-  const eyeX = 7.3;
-  const eyeRy = 5.5;
+  const eyeX = isMale ? 7.0 : 7.3;
+  const eyeRx = isMale ? 3.9 : 4.3;
+  const eyeRy = isMale ? 5.0 : 5.5;
   for (const side of [-1, 1] as const) {
     const ex = side * eyeX;
     if (blink > 0.55) {
@@ -393,13 +444,13 @@ export function drawAvatar(
       ctx.lineWidth = 1.5;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(ex, eyeY + 1.6, 3.7, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.arc(ex, eyeY + 1.6, 3.5, Math.PI * 1.12, Math.PI * 1.88);
       ctx.stroke();
     } else {
       const ry = eyeRy * (1 - blink * 0.75);
       ctx.fillStyle = '#2A2430';
       ctx.beginPath();
-      ctx.ellipse(ex + lookX, eyeY + lookY, 4.3, ry, 0, 0, Math.PI * 2);
+      ctx.ellipse(ex + lookX, eyeY + lookY, eyeRx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
       // 눈동자 아래 은은한 등불 반사
       ctx.fillStyle = tint(accent, 0.55);
@@ -418,15 +469,17 @@ export function drawAvatar(
       ctx.fill();
     }
   }
-  // 속눈썹 끝
-  ctx.strokeStyle = '#2A2430';
-  ctx.lineWidth = 1.2;
-  ctx.lineCap = 'round';
-  for (const side of [-1, 1] as const) {
-    ctx.beginPath();
-    ctx.moveTo(side * (eyeX + 4.6), eyeY - 3.4);
-    ctx.lineTo(side * (eyeX + 6.0), eyeY - 4.6);
-    ctx.stroke();
+  // 속눈썹 끝 (여자만)
+  if (!isMale) {
+    ctx.strokeStyle = '#2A2430';
+    ctx.lineWidth = 1.2;
+    ctx.lineCap = 'round';
+    for (const side of [-1, 1] as const) {
+      ctx.beginPath();
+      ctx.moveTo(side * (eyeX + 4.6), eyeY - 3.4);
+      ctx.lineTo(side * (eyeX + 6.0), eyeY - 4.6);
+      ctx.stroke();
+    }
   }
 
   // ── 볼터치 ────────────────────────────────────────────
@@ -434,8 +487,8 @@ export function drawAvatar(
     const bx = side * 11.9;
     const by = -48.6;
     const blush = ctx.createRadialGradient(bx, by, 0.2, bx, by, 5.2);
-    blush.addColorStop(0, 'rgba(255,126,132,0.62)');
-    blush.addColorStop(0.55, 'rgba(255,146,148,0.34)');
+    blush.addColorStop(0, isMale ? 'rgba(255,126,132,0.24)' : 'rgba(255,126,132,0.62)');
+    blush.addColorStop(0.55, isMale ? 'rgba(255,146,148,0.13)' : 'rgba(255,146,148,0.34)');
     blush.addColorStop(1, 'rgba(255,160,160,0)');
     ctx.fillStyle = blush;
     ctx.beginPath();
@@ -445,15 +498,23 @@ export function drawAvatar(
 
   // ── 입 ────────────────────────────────────────────────
   ctx.strokeStyle = '#9A4A4E';
-  ctx.lineWidth = 1.15;
+  ctx.lineWidth = isMale ? 1.3 : 1.15;
   ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.arc(0, -48.4, 2.9, Math.PI * 0.2, Math.PI * 0.8);
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(180,70,80,0.18)';
-  ctx.beginPath();
-  ctx.ellipse(0, -46.6, 1.9, 1.1, 0, 0, Math.PI * 2);
-  ctx.fill();
+  if (isMale) {
+    // 남자: 앙 다문 듯 넓게 미소짓는 입
+    ctx.beginPath();
+    ctx.moveTo(-3.4, -48.6);
+    ctx.quadraticCurveTo(0, -45.6, 3.4, -48.6);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(0, -48.4, 2.9, Math.PI * 0.2, Math.PI * 0.8);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(180,70,80,0.18)';
+    ctx.beginPath();
+    ctx.ellipse(0, -46.6, 1.9, 1.1, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // ── 모자 ──────────────────────────────────────────────
   if (profile.hat === 'beanie') {
@@ -555,16 +616,27 @@ export function drawAvatar(
     ctx.fill();
   }
 
-  // 비니 아래로 삐져나온 잔머리
+  // 비니 아래로 삐져나온 잔머리 (여자: 뺨 옆 가닥, 남자: 짧은 구레나룻)
   if (profile.hat !== 'tophat') {
     ctx.fillStyle = hair;
-    for (const side of [-1, 1] as const) {
-      ctx.beginPath();
-      ctx.moveTo(side * 16.4, -63);
-      ctx.quadraticCurveTo(side * 19.2, -58, side * 16.2, -55.4);
-      ctx.quadraticCurveTo(side * 14.2, -58.4, side * 13.6, -62.2);
-      ctx.closePath();
-      ctx.fill();
+    if (isMale) {
+      for (const side of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.moveTo(side * 16.8, -62.6);
+        ctx.quadraticCurveTo(side * 18.6, -58.4, side * 16.6, -56.4);
+        ctx.quadraticCurveTo(side * 15.4, -59.6, side * 15.2, -62.2);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else {
+      for (const side of [-1, 1] as const) {
+        ctx.beginPath();
+        ctx.moveTo(side * 16.4, -63);
+        ctx.quadraticCurveTo(side * 19.2, -58, side * 16.2, -55.4);
+        ctx.quadraticCurveTo(side * 14.2, -58.4, side * 13.6, -62.2);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
   }
 

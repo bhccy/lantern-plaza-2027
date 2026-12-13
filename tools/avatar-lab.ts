@@ -3,7 +3,7 @@ import type { Profile } from '../src/game/types';
 import { drawAvatar } from '../src/game/renderer';
 
 const W = 1260;
-const H = 1560;
+const H = 1980;
 const dpr = 2;
 
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -38,6 +38,7 @@ function bg(x: number, y: number, w: number, h: number, kind: Bg, label: string)
 
 const base: Profile = {
   nickname: '테스트',
+  gender: 'female',
   bodyColor: '#F2C6A0',
   coatColor: '#2F3B4C',
   hat: 'beanie',
@@ -109,6 +110,20 @@ for (let i = 0; i < 8; i++) {
   ctx.textAlign = 'center';
   ctx.fillText(`${i}`, cx, 1540);
 }
+
+// ── 행 5: 성별 비교 (여자 3종 vs 남자 3종) ───────────────
+bg(0, 1560, W, 420, 'night', '5) 성별 비교 — 왼쪽 여자 / 오른쪽 남자 · 같은 모자·색 · 2.6x');
+const genders: Profile['gender'][] = ['female', 'male'];
+genders.forEach((gender, gi) => {
+  hats.forEach((h, hi) => {
+    const cx = gi === 0 ? 150 + hi * 210 : 760 + hi * 210;
+    drawAvatar(ctx, cx, 1930, 2.6, { ...base, gender, hat: h.hat }, 1.05, false, 0, { dirY: 1 });
+  });
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.font = '700 14px "Pretendard", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(gender === 'female' ? '여자' : '남자', gi === 0 ? 360 : 970, 1568);
+});
 
 const out = document.createElement('div');
 out.textContent = 'ok';

@@ -1,5 +1,5 @@
 import { LANTERN_COLOR_KEYS, LIMITS, STORAGE_KEYS } from '../game/constants';
-import type { LanternColorKey } from '../game/constants';
+import type { GenderKey, LanternColorKey } from '../game/constants';
 import type { Wish } from '../game/types';
 import { validateMessage, validateNickname } from '../lib/profanity';
 import { supabase, isDemoMode } from '../lib/supabase';
@@ -9,6 +9,7 @@ export interface NewWishInput {
   message: string;
   lanternColor: LanternColorKey;
   avatarSeed: number;
+  avatarGender: GenderKey;
   x: number;
   y: number;
 }
@@ -91,6 +92,7 @@ function seedSamples(): DemoWish[] {
       message: s.message,
       lanternColor: s.color,
       avatarSeed: (i * 137) % 1000,
+      avatarGender: i % 2 === 0 ? 'male' : 'female',
       x: s.x,
       y: s.y,
       cheers: s.cheers,
@@ -121,6 +123,7 @@ function toClientWish(row: Record<string, unknown>, deviceId: string | null): Wi
     message: String(row.message ?? ''),
     lanternColor: (row.lantern_color as LanternColorKey) ?? 'amber',
     avatarSeed: Number(row.avatar_seed ?? 0),
+    avatarGender: row.avatar_gender === 'male' ? 'male' : 'female',
     x: Number(row.x ?? 0.5),
     y: Number(row.y ?? 0.75),
     cheers: Number(row.cheers ?? 0),
@@ -180,6 +183,7 @@ export async function createWish(input: NewWishInput, deviceId: string): Promise
       message: cleanMessage,
       lanternColor: input.lanternColor,
       avatarSeed: input.avatarSeed,
+      avatarGender: input.avatarGender,
       x: Math.min(1, Math.max(0, input.x)),
       y: Math.min(1, Math.max(0, input.y)),
       cheers: 0,
@@ -196,6 +200,7 @@ export async function createWish(input: NewWishInput, deviceId: string): Promise
     p_message: cleanMessage,
     p_lantern_color: input.lanternColor,
     p_avatar_seed: input.avatarSeed,
+    p_avatar_gender: input.avatarGender,
     p_x: input.x,
     p_y: input.y,
     p_device_id: deviceId,
@@ -227,6 +232,39 @@ export async function cheerWish(wishId: string, deviceId: string): Promise<numbe
   const { data, error } = await supabase.rpc('cheer_wish', { p_wish_id: wishId, p_device_id: deviceId });
   if (error) throw new WishError('network', '불꽃을 보내지 못했어요. 잠시 후 다시 시도해 주세요.');
   return Number(data ?? 0);
+}
+
+/** 응원 불꽃 랭킹 — 불꽃 많은 순(동률이면 먼저 올린 순) */
+export async function fetchRanking(limit = 20): Promise<Wish[]> {
+  if (isDemoMode || !supabase) {
+    return readDemoWishes()
+      .filter((w) => w.lanternColor && LANTERN_COLOR_KEYS.includes(w.lanternColor))
+      .sort((a, b) => b.cheers - a.cheers || (a.createdAt < b.createdAt ? -1 : 1))
+      .slice(0, limit)
+      .map((w) => stripDevice(w, ''));
+  }
+
+  const { data, error } = await supabase.rpc('wish_ranking', { p_limit: limit });
+  if (error) throw new WishError('network', ERROR_MESSAGES.network);
+  return (data ?? []).map((row: Record<string, unknown>) => toClientWish(row, null));
+}
+
+/** 이 기기에서 올린 내 소원 목록 (최신순, 받은 불꽃 수 포함) */
+export async function fetchMyWishes(deviceId: string): Promise<Wish[]> {
+  if (isDemoMode || !supabase) {
+    return readDemoWishes()
+      .filter((w) => w.deviceId === deviceId)
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+      .slice(0, 50)
+      .map((w) => stripDevice(w, deviceId));
+  }
+
+  const { data, error } = await supabase.rpc('my_wishes', { p_device_id: deviceId });
+  if (error) throw new WishError('network', ERROR_MESSAGES.network);
+  return (data ?? []).map((row: Record<string, unknown>) => ({
+    ...toClientWish(row, deviceId),
+    mine: true,
+  }));
 }
 
 /** 이 기기가 이미 불꽃을 보낸 등불 id 집합 */

@@ -1,8 +1,10 @@
-import type { LanternColorKey, HatKey } from './constants';
+import type { LanternColorKey, HatKey, GenderKey } from './constants';
 
 /** 입장 모달에서 정하는 내 프로필 */
 export interface Profile {
   nickname: string;
+  /** 치비 캐릭터 성별 — 헤어·눈·볼·입 모양이 달라진다 */
+  gender: GenderKey;
   bodyColor: string;
   coatColor: string;
   hat: HatKey;
@@ -18,6 +20,8 @@ export interface Wish {
   message: string;
   lanternColor: LanternColorKey;
   avatarSeed: number;
+  /** 소원을 올린 사람의 캐릭터 성별 (랭킹·카드 아바타) */
+  avatarGender: GenderKey;
   /** 0~1 정규화 좌표 (0 = 왼쪽/위) */
   x: number;
   y: number;

@@ -40,9 +40,11 @@ VITE_SUPABASE_ANON_KEY=
 
 1. Supabase 프로젝트 생성 → **SQL Editor** 에 `supabase/migrations/0001_init.sql` 전체를 붙여 실행.
    → `wishes` / `cheers` / `blocked_words` 테이블, RLS 정책, `create_wish` · `cheer_wish` RPC, 금칙어 시드가 생성됩니다.
-2. **Project Settings > API** 에서 Project URL 과 anon key 를 `.env.local` 에 넣습니다.
-3. `npm run dev` → 상단 `데모 모드` 배지가 사라지면 연결된 것입니다.
-4. 두 개의 브라우저(시크릿 창 1개)로 열어 한쪽에서 소원을 띄우면 다른 쪽 하늘에 1초 안에 등불이 추가되고, 응원 불꽃 카운트가 갱신됩니다.
+2. 이어서 `supabase/migrations/0002_gender_ranking.sql` 전체를 실행.
+   → `wishes.avatar_gender`(female/male) 컬럼, 성별 인자를 받는 `create_wish`, 응원 불꽃 랭킹 `wish_ranking(limit)`, 내 소원 조회 `my_wishes(device_id)` RPC 가 추가됩니다.
+3. **Project Settings > API** 에서 Project URL 과 anon key(또는 publishable key)를 `.env.local` 에 넣습니다.
+4. `npm run dev` → 상단 `데모 모드` 배지가 사라지면 연결된 것입니다.
+5. 두 개의 브라우저(시크릿 창 1개)로 열어 한쪽에서 소원을 띄우면 다른 쪽 하늘에 1초 안에 등불이 추가되고, 응원 불꽃 카운트가 갱신됩니다.
 
 > 스펙의 기본 SQL 은 `wishes` · `cheers` · `blocked_words` 와 RPC, RLS 만 정의합니다. 여기에 **하루 3개 상한(KST 자정 리셋)** 과 **24시간 내 같은 문구 금지** 검사를 `create_wish` 안에 추가해 두었습니다(6.4 스팸 방지 항목).
 
@@ -88,6 +90,11 @@ npm run build:miniapp   # → miniapp/index.html (JS·CSS 인라인)
 | 15_entry_colors_mobile.png | 코트 12종 · 살색 8종 색상 그리드 (모바일 390) |
 | 16_fortune_lucky_desktop.png | 포춘쿠키 결과 + 행운 아이템 카드 (데스크톱) |
 | 17_entry_colors_320.png | 색상 그리드 320px |
+| 18_gender_compare.png | 캐릭터 성별 비교 — 왼쪽 여자 / 오른쪽 남자, 모자 3종씩 |
+| 19_ranking.png | 응원 불꽃 랭킹 패널 (데스크톱) |
+| 20_my_wishes.png | 내 소원 패널 — 받은 응원 불꽃 수 |
+| 21_ranking_mobile.png | 응원 불꽃 랭킹 (모바일 390×844) |
+| 22_my_wishes_empty.png | 내 소원 빈 상태 |
 
 ## 포춘쿠키 · 오늘의 행운 아이템 (쿠팡 파트너스)
 
@@ -126,8 +133,10 @@ npm run build:miniapp   # → miniapp/index.html (JS·CSS 인라인)
 - **F7 인증샷 PNG** — 1080×1350(4:5), Canvas 직접 그리기, `toBlob` → 실패 시 `toDataURL` 폴백, 최대 3줄 자동 줄바꿈, X 공유 링크.
 - **F8 앰비언트 사운드** — 파도(노이즈+lowpass+LFO) / 바람(bandpass+LFO) / 잔불(노이즈 버스트, 가로등 근처에서만) 3레이어. 기본 OFF, 첫 사용자 제스처에서 `ctx.resume()`, 토글 0.4초 페이드, 탭 백그라운드 시 음소거.
 - **F9 데모 모드** — 환경변수 없으면 `localStorage`(`lp_wishes`, `lp_cheers`)로 전체 기능 동작 + `데모 모드` 배지.
-- **F10 OG 메타** — `index.html` 에 OG/Twitter 메타, `public/og.png` (코드 생성).
-- **X1 미구현** — 계정/로그인, 채팅, 댓글, 팔로우, 랭킹 없음.
+- **F10 OG 메타** — `index.html` 에 OG/Twitter 메타, `og:url`·`og:image` 는 `https://lantern-plaza-2027.vercel.app` 절대 URL, `public/og.png` (코드 생성).
+- **F11 캐릭터 성별** — 입장 모달의 `여자 / 남자` 칩. `drawAvatar()` 가 성별에 따라 앞머리(가르마)·눈매(크기·속눈썹)·눈썹·볼터치·입 모양·모자 색을 구분하고, 소원에는 `avatar_gender` 로 저장돼 랭킹·내 소원 아바타에도 반영됩니다.
+- **F12 응원 불꽃 랭킹 · 내 소원** — HUD 의 `🔥 응원 랭킹` 은 불꽃 많은 순 TOP 20(동률이면 먼저 올린 순, 행을 누르면 소원 카드로 이동), `🏮 내 소원` 은 이 기기에서 올린 소원과 각 소원이 받은 불꽃 수·합계를 보여 줍니다(기기 ID 기준, 실시간 불꽃 수 반영).
+- **X1 미구현** — 계정/로그인, 채팅, 댓글, 팔로우.
 
 ## 성능·접근성
 
@@ -144,6 +153,7 @@ npm run build:miniapp   # → miniapp/index.html (JS·CSS 인라인)
 - **비율**: 머리 지름 37 : 몸통 39 ≈ **1 : 1.05** (2등신 치비), 디자인 높이 94유닛.
 - **크기**: `PLAYER.bodyScale = 1.3` → 월드 122px, 모바일(0.675배)에서 약 83 CSS px, 데스크톱에서 약 75 CSS px (이전 1.18배·73px의 약 1.6배).
 - **얼굴**: 큰 눈(흰 하이라이트 2개 + 등불 색 반사), 3.4~4.9초 주기 눈 깜빡임(0.17초), 복숭아빛 볼터치, 작은 미소.
+- **성별 구분(2026-12-13)**: 여자 — 잔머리·속눈썹·짙은 볼터치·작은 입/붉은 비니, 남자 — 가르마 앞머리(이마 노출)·굵은 눈썹·속눈썹 없음·옅은 볼터치·넓게 미소/남색 비니. 프로필 값 `gender` 로 저장되고 소원의 `avatar_gender` 로 서버에 남습니다.
 - **겨울 패션**: 털방울 비니(앞머리 살짝 보임)·귀마개·중절모 3종, 두꺼운 니트 목도리(늘어진 자락 + 술이 걸음에 맞춰 찰랑), 패딩 코트(지퍼·주머니·밑단 털), 벙어리장갑, 동글동글 부츠.
 - **미니 등불**: 오른손에 등불 색 그대로 든 작은 등불, 바닥에 따뜻한 온기 빛.
 - **애니메이션**: idle 숨쉬기 바운스, walk 폴짝폴짝(몸통 스쿼시·스트레치 + 팔다리 스윙 + 목도리·술), 발밑 눈가루. `prefers-reduced-motion` 이면 진폭 35%.
@@ -152,11 +162,12 @@ npm run build:miniapp   # → miniapp/index.html (JS·CSS 인라인)
 
 캐릭터만 확대해 확인하는 검수 도구: `tools/avatar-lab.ts` + `tools/shot-lab.mjs`(`tools/avatar-lab.html` 을 esbuild 로 묶어 Playwright 로 촬영).
 
-## 검수 결과 (2026-12-12)
+## 검수 결과 (2026-12-13)
 
-`npm run build` · `npm run build:miniapp` 통과. 헤드리스 Chromium(Playwright)으로 `dist`를 실제로 띄워 29개 항목을 자동 확인했고(`tools/e2e-check.mjs`), 스크린샷은 `browser/` 에 남겼다. 전 항목 통과.
+`npm run build` · `npm run build:miniapp` 통과. 헤드리스 Chromium(Playwright)으로 `dist`를 실제로 띄워 43개 항목을 자동 확인했고(`tools/e2e-check.mjs`), 스크린샷은 `browser/` 에 남겼다. 전 항목 통과.
 
-- 입장 모달 → 광장 진입(HUD·데모 배지), 키보드 이동, 조이스틱·탭 이동
+- 입장 모달 → 성별(여자/남자) 선택 · 아바타 미리보기 → 광장 진입(HUD·데모 배지), 키보드 이동, 조이스틱·탭 이동
+- 응원 불꽃 랭킹 TOP 20(불꽃 내림차순·아바타 표시·행 클릭 → 소원 카드), 내 소원 빈 상태/1건·받은 불꽃 수
 - 소원 작성(칩·글자수·1자 차단·60자 초과 차단) → 등불 띄우기 연출 → 내 소원 카드
 - 등불 클릭 → 소원 카드 → 응원 불꽃 1회 전송/재전송 차단, 하루 3개 한도와 4번째 차단 문구
 - 포춘쿠키 결정론 결과, 인증샷 **1080×1350 PNG** 다운로드(586KB) 및 육안 확인

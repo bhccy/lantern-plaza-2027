@@ -9,6 +9,8 @@ import { EntryModal } from './ui/EntryModal';
 import { WishComposer } from './ui/WishComposer';
 import { WishCard } from './ui/WishCard';
 import { FortuneModal } from './ui/FortuneModal';
+import { RankingModal } from './ui/RankingModal';
+import { MyWishesModal } from './ui/MyWishesModal';
 import { ShareCardButton } from './ui/ShareCardButton';
 import {
   DEFAULT_PROFILE,
@@ -42,6 +44,8 @@ export default function App() {
   const [selectedWish, setSelectedWish] = useState<Wish | null>(null);
   const [cheering, setCheering] = useState(false);
   const [fortuneOpen, setFortuneOpen] = useState(false);
+  const [rankingOpen, setRankingOpen] = useState(false);
+  const [myWishesOpen, setMyWishesOpen] = useState(false);
   const [fortune, setFortune] = useState<Fortune | null>(null);
   const [fortuneAlready, setFortuneAlready] = useState(false);
   const [myWish, setMyWish] = useState<Wish | null>(null);
@@ -89,6 +93,8 @@ export default function App() {
           setSelectedWish(null);
           setComposerOpen(false);
           setFortuneOpen(false);
+          setRankingOpen(false);
+          setMyWishesOpen(false);
           setMyWish(null);
         },
         onToast: (message) => gameStore.showToast(message),
@@ -150,6 +156,7 @@ export default function App() {
             stale: now - a.updatedAt > 3000,
             profile: {
               nickname: a.nickname,
+              gender: a.gender,
               bodyColor: a.bodyColor,
               coatColor: a.coatColor,
               hat: (a.hat as Profile['hat']) ?? 'beanie',
@@ -165,6 +172,7 @@ export default function App() {
       if (!isDemoMode && engine.profile.nickname) {
         presence.update(p.x, p.y, deviceId, {
           nickname: engine.profile.nickname,
+          gender: engine.profile.gender,
           bodyColor: engine.profile.bodyColor,
           coatColor: engine.profile.coatColor,
           hat: engine.profile.hat,
@@ -188,9 +196,9 @@ export default function App() {
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
-    const blocked = ui.phase !== 'playing' || composerOpen || !!selectedWish || fortuneOpen;
+    const blocked = ui.phase !== 'playing' || composerOpen || !!selectedWish || fortuneOpen || rankingOpen || myWishesOpen;
     engine.setBlocked(blocked);
-  }, [ui.phase, composerOpen, selectedWish, fortuneOpen]);
+  }, [ui.phase, composerOpen, selectedWish, fortuneOpen, rankingOpen, myWishesOpen]);
 
   const handleEnter = useCallback((profile: Profile) => {
     const engine = engineRef.current;
@@ -237,6 +245,7 @@ export default function App() {
             message,
             lanternColor: profile.lanternColor,
             avatarSeed: profile.avatarSeed,
+            avatarGender: profile.gender,
             x,
             y,
           },
@@ -346,6 +355,8 @@ export default function App() {
               gameStore.set({ soundOn: on });
             }}
             onFortune={openFortune}
+            onRanking={() => setRankingOpen(true)}
+            onMyWishes={() => setMyWishesOpen(true)}
             onWrite={openComposer}
           />
           <Joystick onChange={(x, y) => engineRef.current?.setJoystick(x, y)} />
@@ -374,6 +385,34 @@ export default function App() {
           mine={selectedWish.mine}
           onCheer={doCheer}
           onClose={() => setSelectedWish(null)}
+        />
+      )}
+
+      {rankingOpen && (
+        <RankingModal
+          liveCheers={cheersOf(ui.wishes)}
+          onPick={(wish) => {
+            setRankingOpen(false);
+            setSelectedWish(wish);
+          }}
+          onClose={() => setRankingOpen(false)}
+        />
+      )}
+
+      {myWishesOpen && (
+        <MyWishesModal
+          deviceId={deviceId}
+          liveCheers={cheersOf(ui.wishes)}
+          remaining={remaining}
+          onPick={(wish) => {
+            setMyWishesOpen(false);
+            setSelectedWish(wish);
+          }}
+          onClose={() => setMyWishesOpen(false)}
+          onWrite={() => {
+            setMyWishesOpen(false);
+            openComposer();
+          }}
         />
       )}
 
@@ -414,10 +453,16 @@ export default function App() {
 
       <Toast
         message={ui.toast?.message ?? null}
-        raised={composerOpen || !!selectedWish || fortuneOpen || !!myWish}
+        raised={composerOpen || !!selectedWish || fortuneOpen || !!myWish || rankingOpen || myWishesOpen}
       />
     </div>
   );
+}
+
+function cheersOf(wishes: Wish[]): Record<string, number> {
+  const map: Record<string, number> = {};
+  for (const w of wishes) map[w.id] = w.cheers;
+  return map;
 }
 
 function isToday(iso: string): boolean {
