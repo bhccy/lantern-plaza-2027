@@ -97,6 +97,9 @@ npm run build:miniapp   # → miniapp/index.html (JS·CSS 인라인)
 | 20_my_wishes.png | 내 소원 패널 — 받은 응원 불꽃 수 |
 | 21_ranking_mobile.png | 응원 불꽃 랭킹 (모바일 390×844) |
 | 22_my_wishes_empty.png | 내 소원 빈 상태 |
+| 23_profanity_blocked.png | 비속어 입력 시 안내 문구 + 등불 띄우기 비활성 (라이브) |
+| 24_fortune_no_x.png | 포춘쿠키 결과 — 닫기·인증샷 저장만 (X 공유 제거, 라이브) |
+| 25_ranking_live_realtime.png | 라이브 랭킹 — 다른 기기의 불꽃이 실시간 반영 |
 
 ## 포춘쿠키 · 오늘의 행운 아이템 (쿠팡 파트너스)
 
@@ -140,6 +143,13 @@ npm run build:miniapp   # → miniapp/index.html (JS·CSS 인라인)
 - **F12 응원 불꽃 랭킹 · 내 소원** — HUD 의 `🔥 응원 랭킹` 은 불꽃 많은 순 TOP 20(동률이면 먼저 올린 순, 행을 누르면 소원 카드로 이동), `🏮 내 소원` 은 이 기기에서 올린 소원과 각 소원이 받은 불꽃 수·합계를 보여 줍니다(기기 ID 기준, 실시간 불꽃 수 반영).
 - **F13 비속어·성적 표현 필터** — 닉네임(입장 모달)과 소원 문구(작성 시트)를 클라이언트에서 즉시 검사해 안내 문구로 막고, 같은 규칙을 Supabase `create_wish` RPC 가 서버에서 한 번 더 검사합니다(`normalize_text` + `contains_blocked`). NFKC 정규화(전각·호환 자모), 소문자, 제로폭 문자, 숫자·기호·공백 삽입, leet 치환(0→o, 1→i, @→a …), 늘어쓰기 같은 우회 표기를 정규화한 뒤 한국어·자모·영어 금칙어 목록과 대조합니다.
 - **X1 미구현** — 계정/로그인, 채팅, 댓글, 팔로우.
+
+## 라이브 검수 (2026-12-13, Supabase 실연동)
+
+- 배포: `https://lantern-plaza-2027.vercel.app` · GitHub `bhccy/lantern-plaza-2027`(`main`) · Vercel Production 환경변수 `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+- Supabase: 프로젝트 `lantern-plaza` (조직 `bhccy`, Free, 리전 Northeast Asia Seoul). 마이그레이션 0001 → 0002 → 0003 적용, `wish_ranking`·`my_wishes`·`contains_blocked` RPC 응답 확인.
+- 실브라우저 2대(데스크톱·모바일)로 확인: 데모 배지 없음, 남/여 캐릭터 선택, 소원 등록이 DB에 저장(`avatar_gender` male/female), 다른 기기 랭킹에 표시, 불꽃 전송 후 열려 있던 랭킹 패널이 실시간으로 1 → 2 갱신, 내 소원 패널에 받은 불꽃 합계 표시, 비속어 문구는 입력 즉시 차단, X 공유 버튼 없음, 콘솔 에러 0건.
+- 서버 차단 확인(REST): `씨발` 닉네임 / `ㅅㅂ` / `f.u.c.k` / `섹스` 문구 모두 `blocked_word`(HTTP 400), 정상 문구는 통과.
 
 ## 성능·접근성
 
