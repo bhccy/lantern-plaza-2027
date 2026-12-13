@@ -117,3 +117,20 @@ grant execute on function public.my_wishes(text) to anon, authenticated;
 -- ── 5. Data API 권한 (프로젝트 기본 권한 설정과 무관하게 동작하도록) ──
 grant select on public.wishes to anon, authenticated;
 grant select on public.cheers to anon, authenticated;
+
+-- ── 6. 실시간 구독 (등불 추가·불꽃 수 갱신) ─────────────────
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'wishes'
+  ) then
+    alter publication supabase_realtime add table public.wishes;
+  end if;
+  if not exists (
+    select 1 from pg_publication_tables
+     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'cheers'
+  ) then
+    alter publication supabase_realtime add table public.cheers;
+  end if;
+end $$;

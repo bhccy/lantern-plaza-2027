@@ -38,7 +38,7 @@ export function MyWishesModal({ deviceId, liveCheers, remaining, onPick, onClose
     void load();
   }, [load]);
 
-  const rows = (list ?? []).map((w) => ({ ...w, cheers: liveCheers[w.id] ?? w.cheers }));
+  const rows = (list ?? []).map((w) => ({ ...w, cheers: Math.max(w.cheers, liveCheers[w.id] ?? 0) }));
   const totalCheers = rows.reduce((sum, w) => sum + w.cheers, 0);
 
   return (

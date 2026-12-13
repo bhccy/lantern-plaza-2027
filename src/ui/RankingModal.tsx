@@ -31,7 +31,7 @@ export function RankingModal({ liveCheers, onPick, onClose }: Props) {
   }, [load]);
 
   const rows = (list ?? [])
-    .map((w) => ({ ...w, cheers: liveCheers[w.id] ?? w.cheers }))
+    .map((w) => ({ ...w, cheers: Math.max(w.cheers, liveCheers[w.id] ?? 0) }))
     .sort((a, b) => b.cheers - a.cheers || (a.createdAt < b.createdAt ? -1 : 1));
 
   return (
