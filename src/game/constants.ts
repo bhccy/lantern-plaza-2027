@@ -15,8 +15,8 @@ export const RIVER = { top: 470, bottom: 980 } as const;
 export const DOCK = { top: 980, bottom: 1040 } as const;
 export const PLAZA = { top: 1040, bottom: 1600 } as const;
 
-/** 등불이 떠 있는 하늘 밴드(등불 좌표를 옮길 때 쓰는 구간) */
-export const LANTERN_SKY = { top: 60, bottom: 420 } as const;
+/** 등불이 떠 있는 하늘 밴드(등불 좌표를 옮길 때 쓰는 구간) — HUD 아래부터 수평선 위까지 */
+export const LANTERN_SKY = { top: 168, bottom: 384 } as const;
 
 /** 걸을 수 있는 영역 */
 export const WALK = {

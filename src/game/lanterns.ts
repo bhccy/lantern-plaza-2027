@@ -1,4 +1,4 @@
-import { CAMERA, LANTERN_SKY, LIMITS, WORLD } from './constants';
+import { LANTERN_SKY, LIMITS, SPAWN } from './constants';
 import type { Lantern, Wish } from './types';
 import type { Camera } from './camera';
 import { hashFloat } from './random';
@@ -9,7 +9,6 @@ export function createLantern(wish: Wish): Lantern {
   return {
     wish,
     id,
-    worldX: wish.x * WORLD.width,
     skyY: LANTERN_SKY.top + wish.y * (LANTERN_SKY.bottom - LANTERN_SKY.top),
     bobAmp: 6 + hashFloat(id, 1) * 8, // 6~14
     bobPeriod: 2.8 + hashFloat(id, 2) * 2.4, // 2.8~5.2
@@ -47,6 +46,12 @@ export class LanternField {
   }
 
   add(wish: Wish): Lantern {
+    const existing = this.index.get(wish.id);
+    if (existing) {
+      // 같은 소원이 실시간 이벤트와 띄우기 연출에서 두 번 들어와도 등불은 하나만 둔다
+      existing.wish = { ...wish, mine: existing.wish.mine || wish.mine };
+      return existing;
+    }
     const l = createLantern(wish);
     this.index.set(wish.id, l);
     this.items.unshift(l);
@@ -74,17 +79,27 @@ export class LanternField {
 
   /** 화면 좌표 계산 — 화면 밖은 visible=false 로 두고 그리지 않는다 */
   layout(cam: Camera, t: number, reducedMotion: boolean, dt: number): void {
-    const p = CAMERA.lanternParallax;
     const skyBottomScreen = (LANTERN_SKY.bottom - cam.y) * cam.scale;
     const skyTopScreen = (LANTERN_SKY.top - cam.y) * cam.scale;
     const amp = reducedMotion ? 0.5 : 1;
 
+    /*
+     * 하늘은 원경이라 화면 폭에 맞춰 흩뿌린다.
+     * 예전에는 (worldX - cam.x*0.6)*scale 이라 390px 폭 기기에서는 소원 x 0.26~0.50 구간만
+     * 화면에 들어와, 다른 사람이 올린 등불이 화면 밖으로 나가 보이지 않았다.
+     * 지금은 어떤 화면 폭에서도 모든 등불이 보이고, 걷는 방향으로 아주 조금만 흐른다.
+     */
+    const margin = Math.min(56, Math.max(18, cam.viewW * 0.07));
+    const span = Math.max(80, cam.viewW - margin * 2);
+    const parallax = (cam.x + cam.worldViewW / 2 - SPAWN.x) * 0.06;
+
     for (const l of this.items) {
       l.radius = 20 * l.sizeScale * cam.scale;
       const bob = Math.sin((t * Math.PI * 2) / l.bobPeriod + l.phase) * l.bobAmp * amp;
-      const drift = Math.sin((t * Math.PI * 2) / l.driftPeriod + l.phase * 1.7) * l.driftAmp * amp;
+      const sway = Math.sin((t * Math.PI * 2) / l.driftPeriod + l.phase * 1.7) * l.driftAmp * amp;
 
-      const sx = (l.worldX - cam.x * p) * cam.scale + drift * cam.scale;
+      const nx = Math.min(1, Math.max(0, l.wish.x));
+      const sx = margin + nx * span + (sway - parallax) * cam.scale;
       let sy = (l.skyY - cam.y) * cam.scale + bob * cam.scale;
 
       const topLimit = skyTopScreen + l.radius * 1.6;

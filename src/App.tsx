@@ -25,18 +25,32 @@ import { LANTERN_COLORS, STORAGE_KEYS, WORLD } from './game/constants';
 import type { Profile, Wish } from './game/types';
 import { cheerWish, createWish, fetchMyCheers, fetchWishes, WishError } from './net/api';
 import { PlazaPresence, subscribeNewWishes } from './net/presence';
+import type { PresenceAvatar, PresenceIdentity } from './net/presence';
 import { isDemoMode } from './lib/supabase';
 import { hashString } from './game/random';
 import { pickFortune } from './share/fortunes';
 import type { Fortune } from './share/fortunes';
 
 const deviceId = getDeviceId();
+const spawnSeed = hashString(deviceId);
+
+function identityOf(profile: Profile): PresenceIdentity {
+  return {
+    nickname: profile.nickname,
+    gender: profile.gender,
+    bodyColor: profile.bodyColor,
+    coatColor: profile.coatColor,
+    hat: profile.hat,
+    lanternColor: profile.lanternColor,
+  };
+}
 
 export default function App() {
   const ui = useUi();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
   const audioRef = useRef<AmbientAudio | null>(null);
+  const presenceRef = useRef<PlazaPresence | null>(null);
 
   const [composerOpen, setComposerOpen] = useState(false);
   const [composerError, setComposerError] = useState<string | null>(null);
@@ -49,6 +63,8 @@ export default function App() {
   const [fortune, setFortune] = useState<Fortune | null>(null);
   const [fortuneAlready, setFortuneAlready] = useState(false);
   const [myWish, setMyWish] = useState<Wish | null>(null);
+  /** 지금 광장에 함께 있는 사람 수(나 포함). 데모 모드에서는 1로 둔다. */
+  const [viewers, setViewers] = useState(1);
 
   const remaining = Math.max(0, 3 - ui.myTodayCount);
 
@@ -106,6 +122,7 @@ export default function App() {
         },
       },
       startProfile,
+      spawnSeed,
     );
     engineRef.current = engine;
     engine.setBlocked(true);
@@ -143,42 +160,52 @@ export default function App() {
         engine.updateCheer(id, cheers);
         gameStore.set((s) => ({ wishes: s.wishes.map((w) => (w.id === id ? { ...w, cheers } : w)) }));
       },
+      deviceId,
     );
 
     const presence = new PlazaPresence();
+    presenceRef.current = presence;
     if (!isDemoMode) {
-      presence.connect(deviceId, (avatars) => {
-        const now = Date.now();
-        engine.setRemotes(
-          avatars.map((a) => ({
-            x: a.x,
-            y: a.y,
-            stale: now - a.updatedAt > 3000,
-            profile: {
-              nickname: a.nickname,
-              gender: a.gender,
-              bodyColor: a.bodyColor,
-              coatColor: a.coatColor,
-              hat: (a.hat as Profile['hat']) ?? 'beanie',
-              lanternColor: a.lanternColor,
-              avatarSeed: 0,
-            },
-          })),
-        );
-      });
+      presence.connect(
+        deviceId,
+        (avatars: PresenceAvatar[]) => {
+          const now = Date.now();
+          engine.setRemotes(
+            avatars.map((a) => ({
+              key: a.key,
+              x: a.x,
+              y: a.y,
+              drawX: a.x,
+              drawY: a.y,
+              dirX: a.dirX,
+              dirY: a.dirY,
+              moving: a.moving,
+              updatedAt: a.updatedAt,
+              stale: now - a.updatedAt > 25000,
+              profile: {
+                nickname: a.nickname,
+                gender: a.gender,
+                bodyColor: a.bodyColor,
+                coatColor: a.coatColor,
+                hat: a.hat,
+                lanternColor: a.lanternColor,
+                avatarSeed: 0,
+              },
+            })),
+          );
+        },
+        (count: number) => setViewers(count),
+      );
+      const stored = gameStore.getSnapshot().profile;
+      if (stored?.nickname) {
+        presence.setIdentity(identityOf(stored), { ...engine.player });
+      }
     }
     const presenceTimer = window.setInterval(() => {
+      if (isDemoMode || !engine.profile.nickname) return;
+      if (gameStore.getSnapshot().phase !== 'playing') return;
       const p = engine.player;
-      if (!isDemoMode && engine.profile.nickname) {
-        presence.update(p.x, p.y, deviceId, {
-          nickname: engine.profile.nickname,
-          gender: engine.profile.gender,
-          bodyColor: engine.profile.bodyColor,
-          coatColor: engine.profile.coatColor,
-          hat: engine.profile.hat,
-          lanternColor: engine.profile.lanternColor,
-        });
-      }
+      presence.update({ x: p.x, y: p.y, dirX: p.dirX, dirY: p.dirY, moving: p.moving });
     }, 200);
 
     return () => {
@@ -206,6 +233,7 @@ export default function App() {
     saveProfile(profile);
     gameStore.set({ phase: 'playing', profile });
     engine?.setProfile(profile);
+    presenceRef.current?.setIdentity(identityOf(profile), engine ? { ...engine.player } : undefined);
     audio?.unlock();
     if (loadSoundPref()) {
       audio?.toggle();
@@ -238,7 +266,7 @@ export default function App() {
       setComposerError(null);
       try {
         const x = Math.min(1, Math.max(0, engine.player.x / WORLD.width));
-        const y = 0.62 + Math.random() * 0.28;
+        const y = 0.18 + Math.random() * 0.72;
         const wish = await createWish(
           {
             nickname: profile.nickname,
@@ -346,6 +374,7 @@ export default function App() {
             demo={ui.demo}
             soundOn={ui.soundOn}
             remaining={remaining}
+            viewers={isDemoMode ? null : viewers}
             onToggleSound={() => {
               const audio = audioRef.current;
               if (!audio) return;

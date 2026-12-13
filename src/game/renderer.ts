@@ -34,10 +34,20 @@ export interface PlayerView {
 }
 
 export interface RemoteAvatar {
+  key: string;
+  /** 수신한 목표 좌표 */
   x: number;
   y: number;
+  /** 보간된 그리기 좌표 */
+  drawX: number;
+  drawY: number;
+  dirX: number;
+  dirY: number;
+  moving: boolean;
   profile: Profile;
   stale: boolean;
+  /** 마지막으로 소식을 받은 시각(ms) — 흐리게 표시 판정용 */
+  updatedAt: number;
 }
 
 export interface LaunchView {
@@ -964,8 +974,9 @@ export class GameRenderer {
     for (const l of s.lanterns.items) {
       if (!l.visible) continue;
       const color = LANTERN_COLORS[l.wish.lanternColor];
-      const wx = l.worldX;
-      const sxScreen = (wx - cam.x) * cam.scale;
+      // 등불의 화면 x 를 월드 좌표로 되돌려 물 위에 반사를 그린다
+      const wx = l.sx / cam.scale + cam.x;
+      const sxScreen = l.sx;
       if (sxScreen < -60 || sxScreen > cam.viewW + 60) continue;
       const top = RIVER.top + 30;
       ctx.save();
@@ -1113,10 +1124,14 @@ export class GameRenderer {
     ];
     for (const r of s.remotes) {
       avatars.push({
-        y: r.y,
+        y: r.drawY,
         draw: () => {
           ctx.globalAlpha = r.stale ? 0.45 : 1;
-          drawAvatar(ctx, r.x, r.y, PLAYER.bodyScale, r.profile, s.t, false, 0, { reducedMotion: s.reducedMotion });
+          drawAvatar(ctx, r.drawX, r.drawY, PLAYER.bodyScale, r.profile, s.t, r.moving, r.dirX, {
+            reducedMotion: s.reducedMotion,
+            dirY: r.dirY,
+          });
+          this.labelAvatar(ctx, r.drawX, r.drawY, r.profile.nickname, s.camera.scale);
           ctx.globalAlpha = 1;
         },
       });
@@ -1335,6 +1350,22 @@ export class GameRenderer {
       ctx.arc(x, y, r * 1.5, 0, Math.PI * 2);
       ctx.stroke();
     }
+  }
+
+  /** 다른 사람 아바타 닉네임 라벨 (월드 좌표계에서 그린다) */
+  labelAvatar(ctx: CanvasRenderingContext2D, x: number, y: number, nickname: string, camScale: number): void {
+    if (!nickname) return;
+    const fs = 11 / Math.max(0.35, camScale);
+    const top = y - 94 * PLAYER.bodyScale - fs * 0.9;
+    ctx.font = `600 ${fs}px "Pretendard", system-ui, -apple-system, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    const w = ctx.measureText(nickname).width + fs * 1.1;
+    ctx.fillStyle = 'rgba(7,11,30,0.5)';
+    roundRect(ctx, x - w / 2, top - fs * 1.35, w, fs * 1.5, fs * 0.75);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillText(nickname, x, top);
   }
 
   /** 내 등불 닉네임 라벨 — 화면 좌표에 최소한으로만 그린다 */

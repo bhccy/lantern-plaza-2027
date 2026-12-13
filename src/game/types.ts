@@ -34,7 +34,6 @@ export interface Wish {
 export interface Lantern {
   wish: Wish;
   id: string;
-  worldX: number;
   skyY: number;
   bobAmp: number;
   bobPeriod: number;

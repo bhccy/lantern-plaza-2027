@@ -1,21 +1,64 @@
 import { supabase, isDemoMode } from '../lib/supabase';
-import type { GenderKey, LanternColorKey } from '../game/constants';
+import { SPAWN } from '../game/constants';
+import type { GenderKey, HatKey, LanternColorKey } from '../game/constants';
 import type { Wish } from '../game/types';
 
-export interface PresenceAvatar {
-  key: string;
+/** 다른 기기 캐릭터의 신원 정보 — 접속(presence) 때 한 번만 보낸다 */
+export interface PresenceIdentity {
   nickname: string;
   gender: GenderKey;
   bodyColor: string;
   coatColor: string;
-  hat: string;
+  hat: HatKey;
+  lanternColor: LanternColorKey;
+}
+
+export interface PresenceAvatar extends PresenceIdentity {
+  key: string;
   x: number;
   y: number;
-  lanternColor: LanternColorKey;
+  dirX: number;
+  dirY: number;
+  moving: boolean;
   updatedAt: number;
 }
 
-function toWish(row: Record<string, unknown>): Wish {
+export interface LocalPosition {
+  x: number;
+  y: number;
+  dirX: number;
+  dirY: number;
+  moving: boolean;
+}
+
+/**
+ * Supabase Presence 호출 한도는 "클라이언트당 30초에 5회"다.
+ * 예전 구현은 200ms 마다 track() 을 불러 1~2초 만에 `Client presence rate limit exceeded` 로
+ * 채널이 닫혔고, 그래서 서로의 캐릭터가 사라졌다.
+ * 지금은 신원만 presence 로 한 번 track 하고, 위치는 Broadcast(초당 5회, 움직일 때만)로 보낸다.
+ */
+const MOVE_INTERVAL = 200; // ms — 위치 브로드캐스트 최소 간격 (초당 5회)
+const MOVE_EPSILON = 0.6; // px — 이보다 작은 흔들림은 보내지 않는다
+const HEARTBEAT_MS = 10000; // ms — 가만히 있어도 10초마다 생존 신호를 한 번 보낸다
+const STALE_MS = 25000; // ms — 이 시간 동안 소식이 없으면 흐리게
+const RECONNECT_DELAY = 4000; // ms
+
+interface TrackMeta extends PresenceIdentity {
+  x: number;
+  y: number;
+}
+
+// supabase-js 채널 타입을 그대로 쓰지 않고 필요한 부분만 좁혀 쓴다(버전차 흡수)
+type RealtimeLike = {
+  on: (type: string, filter: Record<string, unknown>, cb: (payload: any) => void) => RealtimeLike;
+  subscribe: (cb?: (status: string) => void) => RealtimeLike;
+  presenceState: () => Record<string, unknown[]>;
+  track: (meta: Record<string, unknown>) => Promise<unknown>;
+  untrack: () => Promise<unknown>;
+  send: (args: { type: 'broadcast'; event: string; payload: Record<string, unknown> }) => Promise<unknown>;
+};
+
+function toWish(row: Record<string, unknown>, deviceId?: string): Wish {
   return {
     id: String(row.id),
     nickname: String(row.nickname ?? ''),
@@ -27,16 +70,24 @@ function toWish(row: Record<string, unknown>): Wish {
     y: Number(row.y ?? 0.75),
     cheers: Number(row.cheers ?? 0),
     createdAt: String(row.created_at ?? new Date().toISOString()),
+    mine: deviceId ? String(row.device_id ?? '') === deviceId : false,
   };
 }
 
 /** 새 등불 실시간 구독 (wishes 테이블 INSERT). 데모 모드에서는 no-op */
-export function subscribeNewWishes(onWish: (wish: Wish) => void, onCheer?: (id: string, cheers: number) => void): () => void {
+export function subscribeNewWishes(
+  onWish: (wish: Wish) => void,
+  onCheer?: (id: string, cheers: number) => void,
+  deviceId?: string,
+): () => void {
   if (isDemoMode || !supabase) return () => {};
   const channel = supabase
     .channel('wishes')
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'wishes' }, (payload) => {
-      onWish(toWish(payload.new as Record<string, unknown>));
+      const row = payload.new as Record<string, unknown>;
+      // 내가 방금 띄운 등불은 띄우기 연출이 직접 그리므로 중복으로 넣지 않는다
+      if (deviceId && String(row.device_id ?? '') === deviceId) return;
+      onWish(toWish(row, deviceId));
     })
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'wishes' }, (payload) => {
       const row = payload.new as Record<string, unknown>;
@@ -49,67 +100,236 @@ export function subscribeNewWishes(onWish: (wish: Wish) => void, onCheer?: (id: 
 }
 
 /**
- * 다른 사람 아바타 presence (준실시간).
- * 200ms 스로틀로 위치를 보내고, 3초 무응답은 반투명·10초는 제거한다.
+ * 광장 동시 접속 — 다른 사람 캐릭터.
+ * - presence: 접속/신원/성별·코트·피부색·모자·등불색/닉네임 (접속할 때 한 번 track)
+ * - broadcast('move'): 이동 좌표(초당 5회, 실제로 움직일 때만)
+ * - 채널이 닫히면(네트워크·한도 오류) 4초 뒤 다시 붙고, 붙은 뒤 신원을 다시 track 한다.
  */
 export class PlazaPresence {
-  private channel: {
-    on: (event: string, opts: Record<string, unknown>, cb: () => void) => unknown;
-    subscribe: () => unknown;
-    presenceState: () => Record<string, unknown[]>;
-    track: (meta: Record<string, unknown>) => Promise<unknown>;
-  } | null = null;
+  private channel: RealtimeLike | null = null;
+  private deviceId = '';
+  private identity: PresenceIdentity | null = null;
+  private joined = false;
+  private disposed = false;
+  private reconnectTimer = 0;
+  private reconnectAttempts = 0;
   private remote = new Map<string, PresenceAvatar>();
+  private onUpdate: ((avatars: PresenceAvatar[]) => void) | null = null;
+  private onViewers: ((count: number) => void) | null = null;
+  private viewers = 1;
+
   private lastSend = 0;
+  private lastX = Number.NaN;
+  private lastY = Number.NaN;
+  private lastDirX = 0;
+  private lastDirY = 1;
+  private lastMoving = false;
 
-  connect(deviceId: string, onUpdate: (avatars: PresenceAvatar[]) => void): void {
+  /** 신원(닉네임·색)을 정한 뒤 한 번 호출한다. 바뀌면 다시 호출해도 된다(30초 5회 한도 내). */
+  setIdentity(identity: PresenceIdentity, at?: LocalPosition): void {
+    this.identity = identity;
+    this.trackIdentity(at);
+  }
+
+  connect(
+    deviceId: string,
+    onUpdate: (avatars: PresenceAvatar[]) => void,
+    onViewers?: (count: number) => void,
+  ): void {
     if (isDemoMode || !supabase) return;
+    this.deviceId = deviceId;
+    this.onUpdate = onUpdate;
+    this.onViewers = onViewers ?? null;
+    this.disposed = false;
+    this.openChannel();
+  }
+
+  private openChannel(): void {
     const client = supabase;
-    this.channel = client.channel('plaza', {
-      config: { presence: { key: deviceId } },
-    }) as unknown as typeof this.channel;
-    this.channel
-      ?.on('presence', { event: 'sync' }, () => {
-        const state = (this.channel?.presenceState() ?? {}) as Record<string, unknown[]>;
-        const now = Date.now();
-        const next = new Map<string, PresenceAvatar>();
-        for (const [key, metas] of Object.entries(state)) {
-          if (key === deviceId) continue;
-          const meta = (metas as unknown as Record<string, unknown>[])[0];
-          if (!meta) continue;
-          next.set(key, {
-            key,
-            nickname: String(meta.nickname ?? ''),
-            gender: meta.gender === 'male' ? 'male' : 'female',
-            bodyColor: String(meta.bodyColor ?? '#F2C6A0'),
-            coatColor: String(meta.coatColor ?? '#2F3B4C'),
-            hat: String(meta.hat ?? 'beanie'),
-            x: Number(meta.x ?? 1200),
-            y: Number(meta.y ?? 1100),
-            lanternColor: (meta.lanternColor as LanternColorKey) ?? 'amber',
-            updatedAt: now,
-          });
-        }
-        this.remote = next;
-        onUpdate(Array.from(next.values()));
-      });
-    this.channel?.subscribe();
+    if (!client) return;
+    this.closeChannel();
+
+    const channel = client.channel('plaza', {
+      config: {
+        broadcast: { self: false, ack: false },
+        presence: { key: this.deviceId },
+      },
+    }) as unknown as RealtimeLike;
+
+    channel
+      .on('presence', { event: 'sync' }, () => this.handleSync())
+      .on('presence', { event: 'join' }, () => this.handleSync())
+      .on('presence', { event: 'leave' }, () => this.handleSync())
+      .on('broadcast', { event: 'move' }, (msg: { payload?: Record<string, unknown> }) => this.handleMove(msg?.payload));
+
+    this.channel = channel;
+
+    channel.subscribe((status: string) => {
+      if (status === 'SUBSCRIBED') {
+        this.joined = true;
+        this.reconnectAttempts = 0;
+        this.trackIdentity();
+        // 새로 붙었으니 다음 틱에 내 위치를 한 번 보내 상대 화면을 채운다
+        this.lastX = Number.NaN;
+        this.lastSend = 0;
+        this.emitViewers();
+      } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+        this.joined = false;
+        this.scheduleReconnect();
+      }
+    });
   }
 
-  /** 초당 5회(200ms)로만 위치를 보낸다 */
-  update(x: number, y: number, deviceId: string, meta: Omit<PresenceAvatar, 'x' | 'y' | 'key' | 'updatedAt'>): void {
-    if (!this.channel) return;
+  private scheduleReconnect(): void {
+    if (this.disposed || !this.deviceId) return;
+    window.clearTimeout(this.reconnectTimer);
+    const delay = RECONNECT_DELAY + Math.min(6000, this.reconnectAttempts * 2000);
+    this.reconnectAttempts += 1;
+    this.reconnectTimer = window.setTimeout(() => {
+      if (!this.disposed) this.openChannel();
+    }, delay);
+  }
+
+  private closeChannel(): void {
+    const channel = this.channel;
+    this.channel = null;
+    this.joined = false;
+    if (channel && supabase) void supabase.removeChannel(channel as never);
+  }
+
+  private trackIdentity(at?: LocalPosition): void {
+    if (!this.channel || !this.joined || !this.identity) return;
+    const meta: TrackMeta = {
+      ...this.identity,
+      x: at?.x ?? SPAWN.x,
+      y: at?.y ?? SPAWN.y,
+    };
+    void this.channel.track(meta as unknown as Record<string, unknown>);
+  }
+
+  /** 위치 브로드캐스트 — 움직일 때만, 초당 5회 이하 */
+  update(pos: LocalPosition): void {
+    if (!this.channel || !this.joined) return;
     const now = Date.now();
-    if (now - this.lastSend < 200) return;
+    const moved = !Number.isFinite(this.lastX) || Math.hypot(pos.x - this.lastX, pos.y - this.lastY) > MOVE_EPSILON;
+    const turned = pos.moving !== this.lastMoving || pos.dirX !== this.lastDirX || pos.dirY !== this.lastDirY;
+    const heartbeat = now - this.lastSend > HEARTBEAT_MS;
+    if (!moved && !turned && !heartbeat) return;
+    if (now - this.lastSend < MOVE_INTERVAL) return;
+
     this.lastSend = now;
-    void this.channel.track({ ...meta, x, y, key: deviceId });
+    this.lastX = pos.x;
+    this.lastY = pos.y;
+    this.lastDirX = pos.dirX;
+    this.lastDirY = pos.dirY;
+    this.lastMoving = pos.moving;
+
+    void this.channel.send({
+      type: 'broadcast',
+      event: 'move',
+      payload: {
+        key: this.deviceId,
+        x: Math.round(pos.x * 10) / 10,
+        y: Math.round(pos.y * 10) / 10,
+        dirX: pos.dirX,
+        dirY: pos.dirY,
+        moving: pos.moving,
+      },
+    });
   }
 
-  disconnect(): void {
-    if (this.channel && supabase) {
-      void supabase.removeChannel(this.channel as never);
-      this.channel = null;
+  get remoteAvatars(): PresenceAvatar[] {
+    return Array.from(this.remote.values());
+  }
+
+  private handleSync(): void {
+    const state = (this.channel?.presenceState() ?? {}) as Record<string, unknown[]>;
+    const now = Date.now();
+    const keys = Object.keys(state);
+    const next = new Map<string, PresenceAvatar>();
+    let appeared = false;
+
+    for (const key of keys) {
+      if (key === this.deviceId) continue;
+      const metas = state[key] as Record<string, unknown>[];
+      const meta = metas[metas.length - 1] ?? {};
+      const prev = this.remote.get(key);
+      if (!prev) appeared = true;
+      next.set(key, {
+        key,
+        nickname: String(meta.nickname ?? prev?.nickname ?? ''),
+        gender: meta.gender === 'male' ? 'male' : prev?.gender ?? 'female',
+        bodyColor: String(meta.bodyColor ?? prev?.bodyColor ?? '#F2C6A0'),
+        coatColor: String(meta.coatColor ?? prev?.coatColor ?? '#2F3B4C'),
+        hat: (meta.hat as HatKey) ?? prev?.hat ?? 'beanie',
+        lanternColor: (meta.lanternColor as LanternColorKey) ?? prev?.lanternColor ?? 'amber',
+        x: Number(meta.x ?? prev?.x ?? SPAWN.x),
+        y: Number(meta.y ?? prev?.y ?? SPAWN.y),
+        dirX: prev?.dirX ?? 0,
+        dirY: prev?.dirY ?? 1,
+        moving: prev?.moving ?? false,
+        updatedAt: prev?.updatedAt ?? now,
+      });
     }
+
+    this.remote = next;
+    // 새로 들어온 사람에게는 내 위치를 곧바로 한 번 보내 준다
+    if (appeared) {
+      this.lastX = Number.NaN;
+      this.lastSend = 0;
+    }
+    this.viewers = Math.max(1, keys.length);
+    this.emit();
+    this.emitViewers();
+  }
+
+  private handleMove(payload: Record<string, unknown> | undefined): void {
+    if (!payload) return;
+    const key = String(payload.key ?? '');
+    if (!key || key === this.deviceId) return;
+    const x = Number(payload.x);
+    const y = Number(payload.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+
+    const entry = this.remote.get(key);
+    if (!entry) return; // 신원은 presence sync 에서 채운다
+    entry.x = x;
+    entry.y = y;
+    entry.moving = Boolean(payload.moving);
+    const dx = Number(payload.dirX);
+    const dy = Number(payload.dirY);
+    if (Number.isFinite(dx) && dx !== 0) entry.dirX = dx > 0 ? 1 : -1;
+    if (Number.isFinite(dy) && dy !== 0) entry.dirY = dy > 0 ? 1 : -1;
+    entry.updatedAt = Date.now();
+    this.emit();
+  }
+
+  private emit(): void {
+    const now = Date.now();
+    const list = Array.from(this.remote.values());
+    void now;
+    this.onUpdate?.(list);
+  }
+
+  private emitViewers(): void {
+    this.onViewers?.(this.viewers);
+  }
+
+  /** 채널이 오류로 닫혔을 때 다시 붙이는 watchdog (외부 타이머 없이 스스로) */
+  disconnect(): void {
+    this.disposed = true;
+    window.clearTimeout(this.reconnectTimer);
+    const channel = this.channel;
+    this.channel = null;
+    this.joined = false;
     this.remote.clear();
+    if (channel && supabase) {
+      void channel.untrack().catch(() => undefined);
+      void supabase.removeChannel(channel as never);
+    }
+    this.onUpdate = null;
+    this.onViewers = null;
   }
 }
+
+export const PRESENCE_STALE_MS = STALE_MS;

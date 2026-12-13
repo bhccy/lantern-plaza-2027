@@ -65,11 +65,15 @@ export class GameEngine {
     private audio: AmbientAudio,
     private callbacks: EngineCallbacks,
     initialProfile: Profile,
+    private spawnSeed = 0,
   ) {
     const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) throw new Error('Canvas 2D 를 사용할 수 없어요.');
     this.ctx = ctx;
     this.profile = initialProfile;
+    const spawn = this.spawnPoint();
+    this.player.x = spawn.x;
+    this.player.y = spawn.y;
     this.player = { ...this.player };
 
     this.reducedMotion =
@@ -148,9 +152,23 @@ export class GameEngine {
 
   setProfile(profile: Profile): void {
     this.profile = profile;
-    this.player.x = SPAWN.x;
-    this.player.y = SPAWN.y;
+    const spawn = this.spawnPoint();
+    this.player.x = spawn.x;
+    this.player.y = spawn.y;
     this.camera.update(this.player.x, this.player.y, 0, true);
+  }
+
+  /**
+   * 기기마다 조금 다른 자리에서 시작한다.
+   * 예전에는 모두 SPAWN 한 점에 서서 두 사람의 캐릭터가 정확히 겹쳤다.
+   */
+  private spawnPoint(): { x: number; y: number } {
+    const seed = Math.abs(Math.floor(this.spawnSeed)) % 100000;
+    const angle = ((seed % 360) / 360) * Math.PI * 2;
+    const radius = 46 + ((seed >> 3) % 100) * 0.75;
+    const x = SPAWN.x + Math.cos(angle) * radius;
+    const y = SPAWN.y + Math.sin(angle) * radius * 0.5;
+    return nearestWalkable(x, y, PLAYER.radius, SPAWN.x, SPAWN.y);
   }
 
   setBlocked(blocked: boolean): void {
@@ -171,7 +189,23 @@ export class GameEngine {
   }
 
   setRemotes(list: RemoteAvatar[]): void {
-    this.remotes = list;
+    const prev = new Map(this.remotes.map((r) => [r.key, r]));
+    this.remotes = list.map((r) => {
+      const old = prev.get(r.key);
+      return old ? { ...r, drawX: old.drawX, drawY: old.drawY } : { ...r, drawX: r.x, drawY: r.y };
+    });
+  }
+
+  /** 다른 사람 캐릭터를 부드럽게 따라가게 하고, 소식이 끊기면 흐리게 */
+  private updateRemotes(dt: number): void {
+    if (!this.remotes.length) return;
+    const now = Date.now();
+    const k = Math.min(1, dt * 9);
+    for (const r of this.remotes) {
+      r.drawX += (r.x - r.drawX) * k;
+      r.drawY += (r.y - r.drawY) * k;
+      r.stale = now - r.updatedAt > 25000;
+    }
   }
 
   setJoystick(x: number, y: number): void {
@@ -216,6 +250,7 @@ export class GameEngine {
     }
 
     this.camera.update(this.player.x, this.player.y, dt);
+    this.updateRemotes(dt);
 
     if (!this.reducedMotion) {
       this.snow.update(dt, this.t);
