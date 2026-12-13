@@ -111,6 +111,7 @@ button {
   font-size: 13.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
+  white-space: nowrap;
 }
 
 .brand-text span {
@@ -118,6 +119,33 @@ button {
   letter-spacing: 0.16em;
   color: var(--amber-2);
   opacity: 0.85;
+  white-space: nowrap;
+}
+
+/* 좁은 화면: 상단 바가 좁아 브랜드 설명줄과 데모 배지를 접는다 */
+@media (max-width: 430px) {
+  .hud-brand {
+    padding: 7px 11px 7px 9px;
+    gap: 7px;
+  }
+
+  .brand-text span {
+    display: none;
+  }
+
+  .demo-badge {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .brand-text {
+    display: none;
+  }
+
+  .hud-brand {
+    padding: 8px 10px;
+  }
 }
 
 .demo-badge {
