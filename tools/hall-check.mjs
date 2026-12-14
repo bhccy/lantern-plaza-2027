@@ -142,6 +142,13 @@ await m.page.click('.chat-chip:has-text("새해 복 많이 받아요")');
 await m.page.waitForTimeout(500);
 await m.page.screenshot({ path: `${OUT}/m_chat.png` });
 
+// 모바일에서 응원·위로 존으로 걸어가기
+await m.page.keyboard.down('s');
+await m.page.waitForTimeout(2300);
+await m.page.keyboard.up('s');
+await m.page.waitForTimeout(700);
+await m.page.screenshot({ path: `${OUT}/m_cheer_zone.png` });
+
 const m2 = await newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 await m2.page.goto(base + '?hall2=1&zone=river', { waitUntil: 'load' });
 await m2.page.waitForTimeout(1200);
