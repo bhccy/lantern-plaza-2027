@@ -1135,7 +1135,8 @@ export class GameRenderer {
             dirY: player.dirY,
             ring: 'mine',
           });
-          this.drawBubble(ctx, player.x, player.y, s.bubbles, 'me', s.camera.scale, false);
+          this.labelAvatar(ctx, player.x, player.y, player.profile.nickname, s.camera.scale, true);
+          this.drawBubble(ctx, player.x, player.y, s.bubbles, 'me', s.camera.scale, true);
         },
       },
     ];
@@ -2091,7 +2092,14 @@ export class GameRenderer {
   }
 
   /** 다른 사람 아바타 닉네임 라벨 (월드 좌표계에서 그린다) */
-  labelAvatar(ctx: CanvasRenderingContext2D, x: number, y: number, nickname: string, camScale: number): void {
+  labelAvatar(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    nickname: string,
+    camScale: number,
+    self = false,
+  ): void {
     if (!nickname) return;
     const fs = 11 / Math.max(0.35, camScale);
     const top = y - AVATAR_TOP * PLAYER.bodyScale - fs * 0.6;
@@ -2099,10 +2107,16 @@ export class GameRenderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     const w = ctx.measureText(nickname).width + fs * 1.1;
-    ctx.fillStyle = 'rgba(7,11,30,0.5)';
+    ctx.fillStyle = self ? 'rgba(58,42,20,0.62)' : 'rgba(7,11,30,0.5)';
     roundRect(ctx, x - w / 2, top - fs * 1.35, w, fs * 1.5, fs * 0.75);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    if (self) {
+      ctx.strokeStyle = 'rgba(255,206,140,0.55)';
+      ctx.lineWidth = 1;
+      roundRect(ctx, x - w / 2, top - fs * 1.35, w, fs * 1.5, fs * 0.75);
+      ctx.stroke();
+    }
+    ctx.fillStyle = self ? 'rgba(255,228,186,0.96)' : 'rgba(255,255,255,0.9)';
     ctx.fillText(nickname, x, top);
   }
 
