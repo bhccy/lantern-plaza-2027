@@ -15,8 +15,12 @@ export const RIVER = { top: 470, bottom: 980 } as const;
 export const DOCK = { top: 980, bottom: 1040 } as const;
 export const PLAZA = { top: 1040, bottom: 1600 } as const;
 
-/** 등불이 떠 있는 하늘 밴드(등불 좌표를 옮길 때 쓰는 구간) — HUD 아래부터 수평선 위까지 */
-export const LANTERN_SKY = { top: 168, bottom: 384 } as const;
+/**
+ * 등불이 떠 있는 하늘 밴드(등불 좌표를 옮길 때 쓰는 구간) — HUD 아래부터 수평선 위까지.
+ * 위쪽 하한은 상단 HUD(브랜드·아이콘·구역·진행 바)가 끝나는 높이보다 넉넉히 아래에 둔다.
+ * HUD 실제 높이는 기기마다 달라서, LanternField.layout 이 그 높이(px)를 받아 한 번 더 막는다.
+ */
+export const LANTERN_SKY = { top: 190, bottom: 398 } as const;
 
 /** 걸을 수 있는 영역 */
 export const WALK = {

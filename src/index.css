@@ -66,18 +66,31 @@ button {
 }
 
 /* ── HUD ──────────────────────────────────────────────── */
-.hud-top {
+/*
+ * 상단 UI 는 밤하늘의 등불을 가리지 않도록 두 줄(브랜드 줄 + 한 줄 컨텍스트)로만 압축한다.
+ * hud-stack 의 실제 높이는 HUD.tsx 가 재서 엔진에 넘기고, 등불은 그 아래에서만 뜬다.
+ */
+.hud-stack {
   position: absolute;
-  top: 0;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
   left: 0;
   right: 0;
   display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px 0;
-  pointer-events: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
   z-index: 20;
+  pointer-events: none;
+}
+
+.hud-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
 }
 
 .hud-top > * {
@@ -87,8 +100,8 @@ button {
 .hud-brand {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px 13px 8px 10px;
+  gap: 8px;
+  padding: 6px 12px 6px 9px;
   background: rgba(10, 15, 34, 0.62);
   border: 1px solid var(--panel-line);
   border-radius: 999px;
@@ -97,61 +110,35 @@ button {
 }
 
 .brand-mark {
-  font-size: 19px;
+  font-size: 17px;
   filter: drop-shadow(0 0 8px rgba(255, 183, 77, 0.55));
 }
 
 .brand-text {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .brand-text strong {
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
 
 .brand-text span {
-  font-size: 9.5px;
+  font-size: 9px;
   letter-spacing: 0.16em;
   color: var(--amber-2);
   opacity: 0.85;
   white-space: nowrap;
 }
 
-/* 좁은 화면: 상단 바가 좁아 브랜드 설명줄과 데모 배지를 접는다 */
-@media (max-width: 430px) {
-  .hud-brand {
-    padding: 7px 11px 7px 9px;
-    gap: 7px;
-  }
-
-  .brand-text span {
-    display: none;
-  }
-
-  .demo-badge {
-    display: none;
-  }
-}
-
-@media (max-width: 360px) {
-  .brand-text {
-    display: none;
-  }
-
-  .hud-brand {
-    padding: 8px 10px;
-  }
-}
-
 .demo-badge {
-  margin-left: 4px;
-  padding: 3px 8px;
-  font-size: 10.5px;
+  margin-left: 2px;
+  padding: 2px 7px;
+  font-size: 10px;
   font-weight: 600;
   border-radius: 999px;
   color: #10162c;
@@ -160,23 +147,18 @@ button {
 
 .hud-actions {
   display: flex;
-  gap: 8px;
+  gap: 7px;
 }
 
-/* 상단 아래 상태 줄 — 함께 소원 비는 사람 · 구역 · 2관 진행 */
+/* 한 줄 컨텍스트 바 — 접속 인원 · 구역 · 2관 진행 */
 .hud-context {
-  position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 60px);
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  z-index: 19;
+  max-width: 100%;
   pointer-events: none;
-  width: max-content;
-  max-width: calc(100vw - 20px);
 }
 
 .hud-context > * {
@@ -187,8 +169,8 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px 12px;
-  font-size: 11.5px;
+  padding: 4px 10px;
+  font-size: 11px;
   font-weight: 500;
   letter-spacing: 0.01em;
   color: #ffeccb;
@@ -207,6 +189,10 @@ button {
   color: #ffd79a;
 }
 
+.hud-viewers-short {
+  display: none;
+}
+
 @keyframes viewers-in {
   from {
     opacity: 0;
@@ -221,8 +207,8 @@ button {
 /* 구역 전환 알약 (1관 / 2관) */
 .zone-switch {
   display: inline-flex;
-  gap: 4px;
-  padding: 4px;
+  gap: 3px;
+  padding: 3px;
   background: rgba(10, 15, 34, 0.62);
   border: 1px solid var(--panel-line);
   border-radius: 999px;
@@ -234,11 +220,11 @@ button {
 .zone-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
+  gap: 4px;
+  padding: 4px 10px;
   border: 0;
   border-radius: 999px;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   color: rgba(226, 236, 255, 0.72);
   background: transparent;
@@ -268,12 +254,16 @@ button {
   color: rgba(255, 236, 203, 0.8);
 }
 
-/* 🏮 소원 N/50 · 2관까지 진행 */
+.zone-name-short {
+  display: none;
+}
+
+/* 🏮 소원 N/50 · 2관까지 진행 (좁은 화면에서는 숫자만) */
 .hall-progress {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 11px;
+  gap: 5px;
+  padding: 3px 9px;
   font-size: 10.5px;
   font-weight: 500;
   color: rgba(255, 232, 203, 0.88);
@@ -298,7 +288,7 @@ button {
 
 .hall-progress-bar {
   display: inline-block;
-  width: 54px;
+  width: 42px;
   height: 4px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.16);
@@ -313,30 +303,59 @@ button {
   transition: width 0.4s ease;
 }
 
-@media (max-width: 480px) {
+/* 좁은 화면: 문장은 접고 숫자·짧은 이름만 남긴다 */
+@media (max-width: 719px) {
+  .hud-viewers-long,
+  .zone-name-long,
+  .hall-progress-hint {
+    display: none;
+  }
+
+  .hud-viewers-short,
+  .zone-name-short {
+    display: inline;
+  }
+}
+
+@media (max-width: 430px) {
+  .hud-brand {
+    padding: 6px 11px 6px 8px;
+    gap: 6px;
+  }
+
+  .brand-text span {
+    display: none;
+  }
+
+  .demo-badge {
+    display: none;
+  }
+
   .hud-context {
     gap: 5px;
   }
 
-  .hud-viewers {
-    font-size: 10.8px;
-    padding: 4px 10px;
+  .hud-actions {
+    gap: 6px;
+  }
+}
+
+@media (max-width: 360px) {
+  .brand-text {
+    display: none;
+  }
+
+  .hud-brand {
+    padding: 7px 9px;
   }
 
   .zone-pill {
+    padding: 4px 8px;
     font-size: 10.5px;
-    padding: 5px 9px;
-    gap: 4px;
-  }
-
-  .hall-progress {
-    font-size: 9.8px;
-    padding: 3px 9px;
-    gap: 4px;
   }
 
   .hall-progress-bar {
-    width: 40px;
+    display: none;
   }
 }
 
@@ -1272,7 +1291,7 @@ a.btn {
 
 /* 모달·카드가 열려 있을 때는 토스트를 위로 올려 가리지 않게 */
 .toast.is-raised {
-  top: calc(env(safe-area-inset-top, 0px) + 78px);
+  top: calc(env(safe-area-inset-top, 0px) + 96px);
   bottom: auto;
   transform: translate(-50%, -10px);
 }
@@ -1288,7 +1307,7 @@ a.btn {
   }
 
   .icon-btn {
-    padding: 10px 12px;
+    padding: 8px 10px;
   }
 
   .entry-title {

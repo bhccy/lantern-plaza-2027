@@ -1,4 +1,7 @@
-import { COLORS, FX, LANTERN_SKY, PLAZA, RIVER, WORLD } from './constants';
+import { COLORS, FX, PLAZA, RIVER, WORLD } from './constants';
+
+/** 별이 흩뿌려지는 하늘 구간(월드 y) — 등불 밴드가 아니라 별자리 배치용 고정값 */
+const STAR_BAND = { top: 168, bottom: 384 } as const;
 import type { Footprint, Spark } from './types';
 import { mulberry32 } from './random';
 
@@ -18,7 +21,7 @@ export class StarField {
     for (let i = 0; i < max; i++) {
       this.stars.push({
         x: rand() * WORLD.width,
-        y: LANTERN_SKY.top + rand() * (LANTERN_SKY.bottom - LANTERN_SKY.top - 10),
+        y: STAR_BAND.top + rand() * (STAR_BAND.bottom - STAR_BAND.top - 10),
         phase: rand() * Math.PI * 2,
         speed: 0.6 + rand() * 1.6,
         size: 0.7 + rand() * 1.3,

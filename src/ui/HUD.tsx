@@ -1,3 +1,4 @@
+import { useCallback, useEffect, useRef } from 'react';
 import { HALL2_UNLOCK, ZONES, type ZoneId } from '../game/constants';
 
 interface Props {
@@ -18,6 +19,8 @@ interface Props {
   onWrite: () => void;
   onRanking: () => void;
   onMyWishes: () => void;
+  /** 상단 HUD 가 화면에서 끝나는 y(px) 를 알려 준다 — 등불이 그 아래에서만 떠야 해서 */
+  onHeight?: (bottomPx: number) => void;
 }
 
 export function HUD({
@@ -34,13 +37,44 @@ export function HUD({
   onWrite,
   onRanking,
   onMyWishes,
+  onHeight,
 }: Props) {
   const people = Math.max(1, viewers ?? 1);
   const remainToHall2 = Math.max(0, HALL2_UNLOCK - totalWishes);
   const progress = Math.max(0, Math.min(1, totalWishes / HALL2_UNLOCK));
 
+  const stackRef = useRef<HTMLDivElement | null>(null);
+  const lastBottom = useRef(0);
+
+  const measure = useCallback(() => {
+    const el = stackRef.current;
+    if (!el) return;
+    const bottom = el.getBoundingClientRect().bottom;
+    if (bottom > 0 && Math.abs(bottom - lastBottom.current) > 0.5) {
+      lastBottom.current = bottom;
+      onHeight?.(bottom);
+    }
+  }, [onHeight]);
+
+  useEffect(() => {
+    measure();
+    const el = stackRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure);
+      return () => window.removeEventListener('resize', measure);
+    }
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [measure]);
+
   return (
     <>
+    <div className="hud-stack" ref={stackRef}>
       <header className="hud-top">
         <div className="hud-brand">
           <span className="brand-mark" aria-hidden="true">
@@ -82,11 +116,20 @@ export function HUD({
         </div>
       </header>
 
+      {/* 한 줄 컨텍스트 바 — 접속 인원 · 구역 전환 · 2관 진행 */}
       <div className="hud-context">
-        <div className="hud-viewers" role="status" aria-live="polite" aria-label={`현재 ${people}명이 함께 소원 비는 중`}>
+        <div
+          className="hud-viewers"
+          role="status"
+          aria-live="polite"
+          aria-label={`현재 ${people}명이 함께 소원 비는 중`}
+        >
           <span aria-hidden="true">👥</span>
-          <span>
+          <span className="hud-viewers-long">
             현재 <strong>{people}명</strong> 함께 소원 비는 중
+          </span>
+          <span className="hud-viewers-short">
+            <strong>{people}명</strong>
           </span>
         </div>
 
@@ -96,43 +139,60 @@ export function HUD({
             className={`zone-pill ${zone === 'plaza' ? 'is-active' : ''}`}
             onClick={() => onZone('plaza')}
             aria-pressed={zone === 'plaza'}
+            title={ZONES.plaza.name}
           >
-            <span aria-hidden="true">🏮</span> {ZONES.plaza.name}
+            <span aria-hidden="true">🏮</span>
+            <span className="zone-name-long">{ZONES.plaza.name}</span>
+            <span className="zone-name-short">{ZONES.plaza.short}</span>
           </button>
           <button
             type="button"
             className={`zone-pill ${zone === 'river' ? 'is-active' : ''} ${hall2Unlocked ? '' : 'is-locked'}`}
             onClick={() => onZone('river')}
             aria-pressed={zone === 'river'}
+            title={ZONES.river.name}
             aria-label={
               hall2Unlocked
                 ? `${ZONES.river.name} 으로 이동`
                 : `${ZONES.river.name} — 등불 ${HALL2_UNLOCK}개가 모이면 열려요`
             }
           >
-            <span aria-hidden="true">{hall2Unlocked ? '🌉' : '🔒'}</span> {ZONES.river.name}
+            <span aria-hidden="true">{hall2Unlocked ? '🌉' : '🔒'}</span>
+            <span className="zone-name-long">{ZONES.river.name}</span>
+            <span className="zone-name-short">{ZONES.river.short}</span>
           </button>
         </div>
 
         {hall2Unlocked ? (
-          <div className="hall-progress is-open">
+          <div
+            className="hall-progress is-open"
+            aria-label={`누적 소원 ${totalWishes}개, 2관 열림`}
+            title={`누적 소원 ${totalWishes}개 · 2관 열림`}
+          >
             <span aria-hidden="true">🏮</span>
-            <span>
-              누적 소원 <strong>{totalWishes}개</strong> · 2관 열림
+            <span className="hall-progress-num">
+              <strong>{totalWishes}</strong>개
             </span>
+            <span className="hall-progress-hint">· 2관 열림</span>
           </div>
         ) : (
-          <div className="hall-progress" aria-label={`누적 소원 ${totalWishes}개, ${remainToHall2}개 더 모이면 2관이 열려요`}>
+          <div
+            className="hall-progress"
+            aria-label={`누적 소원 ${totalWishes}개, ${remainToHall2}개 더 모이면 2관이 열려요`}
+            title={`${remainToHall2}개 더 모이면 2관이 열려요`}
+          >
             <span aria-hidden="true">🏮</span>
-            <span className="hall-progress-text">
-              소원 <strong>{totalWishes}</strong>/{HALL2_UNLOCK} · {remainToHall2}개 더 모이면 2관 열려요
+            <span className="hall-progress-num">
+              <strong>{totalWishes}</strong>/{HALL2_UNLOCK}
             </span>
             <span className="hall-progress-bar" aria-hidden="true">
               <i style={{ width: `${Math.round(progress * 100)}%` }} />
             </span>
+            <span className="hall-progress-hint">{remainToHall2}개 더 모이면 2관 열려요</span>
           </div>
         )}
       </div>
+    </div>
 
       <div className="hud-bottom">
         <button type="button" className="write-btn" onClick={onWrite} aria-label="소원 쓰기 (E 또는 Space)">

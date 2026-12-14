@@ -77,10 +77,17 @@ export class LanternField {
     if (l) l.cheerFlash = 1;
   }
 
-  /** 화면 좌표 계산 — 화면 밖은 visible=false 로 두고 그리지 않는다 */
-  layout(cam: Camera, t: number, reducedMotion: boolean, dt: number): void {
+  /**
+   * 화면 좌표 계산 — 화면 밖은 visible=false 로 두고 그리지 않는다.
+   * `hudClearance` 는 상단 HUD(브랜드·아이콘·구역·진행 바)가 끝나는 화면 y(px)다.
+   * 등불은 그 아래에서만 떠서, 어떤 기기 폭·안전영역에서도 메시지가 등불을 가리지 않는다.
+   */
+  layout(cam: Camera, t: number, reducedMotion: boolean, dt: number, hudClearance = 0): void {
     const skyBottomScreen = (LANTERN_SKY.bottom - cam.y) * cam.scale;
     const skyTopScreen = (LANTERN_SKY.top - cam.y) * cam.scale;
+    /** 하늘이 보이기 시작하는 맨 위 — HUD 아래 여백을 더한 값 */
+    const skyStartScreen = Math.max(skyTopScreen, hudClearance + 6);
+    const room = skyBottomScreen - skyStartScreen;
     const amp = reducedMotion ? 0.5 : 1;
 
     /*
@@ -102,9 +109,20 @@ export class LanternField {
       const sx = margin + nx * span + (sway - parallax) * cam.scale;
       let sy = (l.skyY - cam.y) * cam.scale + bob * cam.scale;
 
-      const topLimit = skyTopScreen + l.radius * 1.6;
+      // 내 등불은 머리 위 닉네임 라벨만큼 더 내려서 라벨도 HUD 밖에 두게 한다
+      const labelRoom = l.wish.mine ? 22 : 0;
+      const topLimit = skyStartScreen + l.radius * 1.3 + labelRoom;
       const bottomLimit = Math.max(topLimit, skyBottomScreen - l.radius * 1.6);
       sy = Math.min(Math.max(sy, topLimit), bottomLimit);
+
+      // 하늘이 HUD 아래로 거의 남지 않으면(카메라가 아래로 내려간 경우) 억지로 쌓지 않고 감춘다
+      if (room < 30) {
+        l.sx = sx;
+        l.sy = sy;
+        l.visible = false;
+        if (l.cheerFlash > 0) l.cheerFlash = Math.max(0, l.cheerFlash - dt / 0.4);
+        continue;
+      }
 
       l.sx = sx;
       l.sy = sy;

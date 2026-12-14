@@ -985,8 +985,8 @@ export class GameRenderer {
     this.softStreak(ctx, 2050, RIVER.top + 150, 34, 170, 'rgba(255,244,214,0.20)', 'rgba(255,244,214,0)');
 
     // 등불 수면 반사 — 좁은 빛기둥 + 흔들리는 물결 조각
+    // (하늘 등불이 화면 위로 벗어나 보이지 않아도 물 위 반사는 남긴다)
     for (const l of s.lanterns.items) {
-      if (!l.visible) continue;
       const color = LANTERN_COLORS[l.wish.lanternColor];
       // 등불의 화면 x 를 월드 좌표로 되돌려 물 위에 반사를 그린다
       const wx = l.sx / cam.scale + cam.x;
@@ -1541,9 +1541,8 @@ export class GameRenderer {
     // 달빛 기둥
     this.softStreak(ctx, 2050, RIVER2.top + 200, 40, 230, 'rgba(255,244,214,0.2)', 'rgba(255,244,214,0)');
 
-    // 등불 수면 반사
+    // 등불 수면 반사 (하늘 등불이 화면 위로 벗어나도 반사는 남긴다)
     for (const l of s.lanterns.items) {
-      if (!l.visible) continue;
       const color = LANTERN_COLORS[l.wish.lanternColor];
       const wx = l.sx / cam.scale + cam.x;
       if (l.sx < -60 || l.sx > cam.viewW + 60) continue;

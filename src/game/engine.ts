@@ -50,6 +50,8 @@ export class GameEngine {
   launch: LaunchView | null = null;
   /** 지금 서 있는 구역 */
   zone: ZoneId = 'plaza';
+  /** 상단 HUD 가 화면에서 끝나는 y(px). 등불 하늘은 이 아래에서 시작한다. */
+  hudClearance = 96;
   /** 구역별로 마지막에 서 있던 자리 */
   private zonePos: Record<ZoneId, { x: number; y: number } | null> = { plaza: null, river: null };
   /** 머리 위 말풍선 (최대 24개, 5.6초) */
@@ -157,6 +159,16 @@ export class GameEngine {
     this.renderer.resize(w, h, dpr);
     this.camera.update(this.player.x, this.player.y, 0, true);
     this.render(0);
+  }
+
+  /**
+   * HUD 가 차지하는 화면 높이를 알려 준다 (App 이 실제 DOM 높이를 재서 넘긴다).
+   * 기기 폭·안전영역·글꼴에 따라 HUD 높이가 달라도 등불이 그 아래에서만 떠서 메시지가 등불을 가리지 않는다.
+   */
+  setHudClearance(px: number): void {
+    const next = Math.max(0, Math.min(320, px));
+    if (Math.abs(next - this.hudClearance) < 0.5) return;
+    this.hudClearance = next;
   }
 
   setProfile(profile: Profile): void {
@@ -306,7 +318,7 @@ export class GameEngine {
     }
     this.footprints.update(this.t);
     this.sparks.update(dt);
-    this.lanterns.layout(this.camera, this.t, this.reducedMotion, dt);
+    this.lanterns.layout(this.camera, this.t, this.reducedMotion, dt, this.hudClearance);
 
     // 등불 띄우기 연출 타임라인
     if (this.launch) {

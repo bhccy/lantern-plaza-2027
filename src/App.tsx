@@ -85,6 +85,11 @@ export default function App() {
 
   const hall2Unlocked = FORCE_HALL2 || totalWishes >= HALL2_UNLOCK;
 
+  /** HUD 가 화면에서 끝나는 높이 — 등불이 그 아래에서만 떠서 메시지가 등불을 가리지 않게 한다 */
+  const handleHudHeight = useCallback((bottom: number) => {
+    engineRef.current?.setHudClearance(bottom);
+  }, []);
+
   const remaining = Math.max(0, 3 - ui.myTodayCount);
 
   // ── 엔진 준비 ───────────────────────────────────────────
@@ -483,6 +488,7 @@ export default function App() {
             onRanking={() => setRankingOpen(true)}
             onMyWishes={() => setMyWishesOpen(true)}
             onWrite={openComposer}
+            onHeight={handleHudHeight}
           />
           <Joystick onChange={(x, y) => engineRef.current?.setJoystick(x, y)} />
           <ChatDock inZone={inCheerZone} onSend={sendChat} />
