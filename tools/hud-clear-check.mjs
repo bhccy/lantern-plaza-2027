@@ -203,6 +203,23 @@ await sa.page.screenshot({ path: `${OUT}/sa_notch_full.png` });
 await sa.page.screenshot({ path: `${OUT}/sa_notch_hud_zoom.png`, clip: { x: 0, y: 0, width: 390, height: 340 } });
 console.log('notch sim 390:', JSON.stringify(await hudInfo(sa.page)));
 
+// ── 9) 태블릿 834×1112 · 가로 844×390 ───────────────────
+const tb = await newPage({ viewport: { width: 834, height: 1112 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await tb.page.goto(base, { waitUntil: 'load' });
+await tb.page.waitForTimeout(1400);
+await enter(tb.page, '태블릿');
+await tb.page.waitForTimeout(2000);
+await tb.page.screenshot({ path: `${OUT}/tb_834_full.png` });
+console.log('tablet 834:', JSON.stringify(await hudInfo(tb.page)));
+
+const ls = await newPage({ viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+await ls.page.goto(base, { waitUntil: 'load' });
+await ls.page.waitForTimeout(1400);
+await enter(ls.page, '가로');
+await ls.page.waitForTimeout(2000);
+await ls.page.screenshot({ path: `${OUT}/ls_844_full.png` });
+console.log('landscape 844x390:', JSON.stringify(await hudInfo(ls.page)));
+
 console.log('errors:', [...m.errors, ...t.errors, ...r2.errors, ...d.errors, ...n.errors, ...b.errors].slice(0, 5));
 
 await browser.close();

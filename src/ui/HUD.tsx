@@ -140,6 +140,7 @@ export function HUD({
             onClick={() => onZone('plaza')}
             aria-pressed={zone === 'plaza'}
             title={ZONES.plaza.name}
+            aria-label={`${ZONES.plaza.name} 으로 이동`}
           >
             <span aria-hidden="true">🏮</span>
             <span className="zone-name-long">{ZONES.plaza.name}</span>
