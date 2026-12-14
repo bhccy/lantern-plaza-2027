@@ -153,6 +153,17 @@ export async function fetchWishes(limit = LIMITS.maxLanterns, deviceId?: string)
   return (data ?? []).map((row) => toClientWish(row as Record<string, unknown>, deviceId ?? null));
 }
 
+/** 누적 소원 등불 수 — 2관 해금 진행률·상단 표기에 쓴다 */
+export async function fetchWishCount(): Promise<number> {
+  if (isDemoMode || !supabase) return readDemoWishes().length;
+  const { count, error } = await supabase
+    .from('wishes')
+    .select('id', { count: 'exact', head: true })
+    .gte('expires_at', new Date().toISOString());
+  if (error) throw new WishError('network', ERROR_MESSAGES.network);
+  return Number(count ?? 0);
+}
+
 /** 소원 등록 — 데모 모드에서도 서버와 같은 규칙(2~60자·하루 3개·중복)을 적용한다 */
 export async function createWish(input: NewWishInput, deviceId: string): Promise<Wish> {
   const messageCheck = validateMessage(input.message);

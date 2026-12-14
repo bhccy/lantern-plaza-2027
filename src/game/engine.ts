@@ -1,12 +1,12 @@
 import { Camera } from './camera';
-import { FX, LANTERN_COLORS, LAMPS, PLAYER, SPAWN } from './constants';
+import { CHAT_LIMITS, FX, LANTERN_COLORS, LAMPS, PLAYER, SPAWN, ZONES, type ZoneId } from './constants';
 import type { Lantern, Profile, Wish } from './types';
 import { LanternField } from './lanterns';
 import { Footprints, SnowFall, SparkPool, StarField } from './particles';
-import { GameRenderer, type LaunchView, type RemoteAvatar } from './renderer';
+import { GameRenderer, type BubbleView, type LaunchView, type RemoteAvatar } from './renderer';
 import { InputManager } from './input';
 import { GameLoop } from './loop';
-import { moveWithCollision, nearestWalkable } from './world';
+import { inCheerZone, moveWithCollision, nearestWalkable } from './world';
 import type { AmbientAudio } from './audio';
 import { clamp } from './random';
 
@@ -18,6 +18,8 @@ export interface EngineCallbacks {
   onToast: (message: string) => void;
   onLaunchDone: () => void;
   onFpsLow: () => void;
+  /** 응원·위로 존에 들어서고 나갈 때 (안내 문구용) */
+  onCheerZone?: (inside: boolean) => void;
 }
 
 export class GameEngine {
@@ -46,6 +48,13 @@ export class GameEngine {
   };
   remotes: RemoteAvatar[] = [];
   launch: LaunchView | null = null;
+  /** 지금 서 있는 구역 */
+  zone: ZoneId = 'plaza';
+  /** 구역별로 마지막에 서 있던 자리 */
+  private zonePos: Record<ZoneId, { x: number; y: number } | null> = { plaza: null, river: null };
+  /** 머리 위 말풍선 (최대 24개, 5.6초) */
+  private bubbles: BubbleView[] = [];
+  private inCheer = false;
   private launchWish: Wish | null = null;
   private launchRegistered = false;
   private t = 0;
@@ -166,9 +175,34 @@ export class GameEngine {
     const seed = Math.abs(Math.floor(this.spawnSeed)) % 100000;
     const angle = ((seed % 360) / 360) * Math.PI * 2;
     const radius = 46 + ((seed >> 3) % 100) * 0.75;
-    const x = SPAWN.x + Math.cos(angle) * radius;
-    const y = SPAWN.y + Math.sin(angle) * radius * 0.5;
-    return nearestWalkable(x, y, PLAYER.radius, SPAWN.x, SPAWN.y);
+    const base = ZONES[this.zone].spawn;
+    const x = base.x + Math.cos(angle) * radius;
+    const y = base.y + Math.sin(angle) * radius * 0.5;
+    return nearestWalkable(x, y, PLAYER.radius, base.x, base.y, this.zone);
+  }
+
+  /** 구역 전환 — 서 있던 자리를 기억하고, 새 구역의 시작점(또는 마지막 자리)으로 옮긴다 */
+  setZone(zone: ZoneId): void {
+    if (zone === this.zone) return;
+    this.zonePos[this.zone] = { x: this.player.x, y: this.player.y };
+    this.zone = zone;
+    const target = this.zonePos[zone] ?? ZONES[zone].spawn;
+    const safe = nearestWalkable(target.x, target.y, PLAYER.radius, ZONES[zone].spawn.x, ZONES[zone].spawn.y, zone);
+    this.player.x = safe.x;
+    this.player.y = safe.y;
+    this.player.moving = false;
+    this.inCheer = false;
+    this.camera.update(this.player.x, this.player.y, 0, true);
+  }
+
+  /** 실시간 말풍선 한마디 — 같은 사람 것은 새 말로 교체한다 */
+  pushBubble(key: string, text: string): void {
+    const clean = text.trim().slice(0, CHAT_LIMITS.maxLength);
+    if (!clean) return;
+    const now = Date.now();
+    this.bubbles = this.bubbles.filter((b) => b.key !== key && b.until > now);
+    this.bubbles.push({ key, text: clean, born: now, until: now + CHAT_LIMITS.bubbleMs });
+    if (this.bubbles.length > CHAT_LIMITS.maxBubbles) this.bubbles.shift();
   }
 
   setBlocked(blocked: boolean): void {
@@ -252,6 +286,21 @@ export class GameEngine {
     this.camera.update(this.player.x, this.player.y, dt);
     this.updateRemotes(dt);
 
+    // 응원·위로 존에 들어서면 한 번 안내
+    const inside = this.zone === 'plaza' && inCheerZone(this.player.x, this.player.y);
+    if (inside !== this.inCheer) {
+      this.inCheer = inside;
+      this.callbacks.onCheerZone?.(inside);
+    }
+
+    // 만료된 말풍선 정리
+    if (this.bubbles.length) {
+      const now = Date.now();
+      if (this.bubbles.some((b) => b.until <= now)) {
+        this.bubbles = this.bubbles.filter((b) => b.until > now);
+      }
+    }
+
     if (!this.reducedMotion) {
       this.snow.update(dt, this.t);
     }
@@ -306,7 +355,7 @@ export class GameEngine {
     } else {
       const target = this.input.consumeTapTarget();
       if (target) {
-        const pulled = nearestWalkable(target.x, target.y, PLAYER.radius, this.player.x, this.player.y);
+        const pulled = nearestWalkable(target.x, target.y, PLAYER.radius, this.player.x, this.player.y, this.zone);
         const tx = pulled.x - this.player.x;
         const ty = pulled.y - this.player.y;
         const dist = Math.hypot(tx, ty);
@@ -324,7 +373,7 @@ export class GameEngine {
     }
 
     if (dx !== 0 || dy !== 0) {
-      const next = moveWithCollision(this.player.x, this.player.y, dx, dy, PLAYER.radius);
+      const next = moveWithCollision(this.player.x, this.player.y, dx, dy, PLAYER.radius, this.zone);
       this.player.x = next.x;
       this.player.y = next.y;
     }
@@ -368,6 +417,8 @@ export class GameEngine {
       reducedMotion: this.reducedMotion,
       quality: this.quality,
       launch: this.launch,
+      zone: this.zone,
+      bubbles: this.bubbles,
     });
 
     // 저사양 자동 감소: 30fps 미만이 3초 지속되면 파티클 수 50%

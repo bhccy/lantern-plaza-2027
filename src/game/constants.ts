@@ -164,6 +164,51 @@ export const LAMPS: { x: number; y: number; r: number }[] = [
 
 export const SIGN = { x: 1150, y: 1150, w: 100, h: 26 } as const;
 
+// ── 구역(관) ────────────────────────────────────────────────
+export type ZoneId = 'plaza' | 'river';
+
+/** 2관이 열리는 누적 소원 등불 수 */
+export const HALL2_UNLOCK = 50;
+
+export const ZONES: Record<ZoneId, { name: string; short: string; spawn: { x: number; y: number } }> = {
+  plaza: { name: '1관 · 등불 광장', short: '1관', spawn: { x: 1330, y: 1075 } },
+  river: { name: '2관 · 강변 등불길', short: '2관', spawn: { x: 760, y: 1336 } },
+};
+
+/** 「💬 응원·위로 존」 — 모닥불과 통나무 의자가 있는 따뜻한 구역 (1관 남쪽) */
+export const CHEER_ZONE = { x: 1180, y: 1450, r: 152 } as const;
+
+export const CHEER_PROPS = {
+  fire: { x: 1180, y: 1450, r: 30 },
+  benches: [
+    { x: 1046, y: 1512, w: 100, h: 34 },
+    { x: 1314, y: 1512, w: 100, h: 34 },
+  ],
+  sign: { x: 1180, y: 1322, w: 126, h: 30 },
+} as const;
+
+/** 2관 강변 등불길 — 강 건너편 뱅크와 나무 다리, 강변 등불 */
+export const RIVER2 = { top: 520, bottom: 1200 } as const;
+export const BANK2 = { top: 1200, bottom: 1600 } as const;
+/** 나무 다리 — 아래(강변)가 넓고 위(건너편)가 좁은 원근 */
+export const BRIDGE = { cx: 1200, top: 470, bottom: 1230, halfTop: 92, halfBottom: 176 } as const;
+
+/** 강변 길에 세운 등불 기둥 (다리 양옆으로는 세우지 않는다) */
+export const POSTS2: { x: number; y: number; hue: LanternColorKey }[] = [
+  { x: 170, y: 1296, hue: 'amber' },
+  { x: 530, y: 1296, hue: 'rose' },
+  { x: 860, y: 1296, hue: 'jade' },
+  { x: 1540, y: 1296, hue: 'azure' },
+  { x: 1880, y: 1296, hue: 'violet' },
+  { x: 2240, y: 1296, hue: 'amber' },
+];
+
+/** 2관 벤치 (강을 바라보는 자리) */
+export const BENCHES2: { x: number; y: number; w: number; h: number }[] = [
+  { x: 640, y: 1450, w: 120, h: 40 },
+  { x: 1760, y: 1450, w: 120, h: 40 },
+];
+
 /** 파티클·이펙트 */
 export const FX = {
   starCount: 220,
@@ -218,4 +263,16 @@ export const STORAGE_KEYS = {
   wishes: 'lp_wishes',
   cheers: 'lp_cheers',
   fortuneSeen: 'lp_fortune',
+  zone: 'lp_zone',
 } as const;
+
+/** 응원·위로 존 한마디 */
+export const CHAT_LIMITS = {
+  maxLength: 24,
+  cooldownMs: 1600,
+  bubbleMs: 5600,
+  maxBubbles: 24,
+} as const;
+
+/** 한 번 탭으로 띄우는 빠른 문구 */
+export const QUICK_PHRASES = ['올해도 파이팅!', '새해 복 많이 받아요', '위로받고 싶어요', '다 잘 될 거예요'] as const;

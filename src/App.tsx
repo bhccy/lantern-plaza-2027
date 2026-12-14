@@ -3,6 +3,7 @@ import { GameEngine } from './game/engine';
 import { AmbientAudio } from './game/audio';
 import { gameStore, useUi } from './game/store';
 import { HUD } from './ui/HUD';
+import { ChatDock, type ChatSendResult } from './ui/ChatDock';
 import { Joystick } from './ui/Joystick';
 import { Toast } from './ui/Toast';
 import { EntryModal } from './ui/EntryModal';
@@ -21,18 +22,24 @@ import {
   saveSoundPref,
   todayKST,
 } from './lib/device';
-import { LANTERN_COLORS, STORAGE_KEYS, WORLD } from './game/constants';
+import { CHAT_LIMITS, HALL2_UNLOCK, LANTERN_COLORS, STORAGE_KEYS, WORLD, type ZoneId } from './game/constants';
 import type { Profile, Wish } from './game/types';
-import { cheerWish, createWish, fetchMyCheers, fetchWishes, WishError } from './net/api';
+import { cheerWish, createWish, fetchMyCheers, fetchWishes, fetchWishCount, WishError } from './net/api';
 import { PlazaPresence, subscribeNewWishes } from './net/presence';
 import type { PresenceAvatar, PresenceIdentity } from './net/presence';
 import { isDemoMode } from './lib/supabase';
+import { hasBlockedWord, hasUrl } from './lib/profanity';
 import { hashString } from './game/random';
 import { pickFortune } from './share/fortunes';
 import type { Fortune } from './share/fortunes';
 
 const deviceId = getDeviceId();
 const spawnSeed = hashString(deviceId);
+
+const params = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+/** 검수용: ?hall2=1 이면 2관을 열어 둔 채로 열린다(?zone=river 와 함께 쓰면 바로 2관에서 시작) */
+const FORCE_HALL2 = params.get('hall2') === '1';
+const START_ZONE: ZoneId = FORCE_HALL2 && params.get('zone') === 'river' ? 'river' : 'plaza';
 
 function identityOf(profile: Profile): PresenceIdentity {
   return {
@@ -65,6 +72,18 @@ export default function App() {
   const [myWish, setMyWish] = useState<Wish | null>(null);
   /** 지금 광장에 함께 있는 사람 수(나 포함). 데모 모드에서는 1로 둔다. */
   const [viewers, setViewers] = useState(1);
+  /** 누적 소원 등불 수 — 2관 해금 진행률에 쓴다 */
+  const [totalWishes, setTotalWishes] = useState(0);
+  /** 지금 서 있는 구역 */
+  const [zone, setZone] = useState<ZoneId>(START_ZONE);
+  /** 응원·위로 존 안에 있는가 */
+  const [inCheerZone, setInCheerZone] = useState(false);
+  /** 화면 낭독기용 — 방금 오간 한마디 */
+  const [lastBubble, setLastBubble] = useState<string>('');
+  const lastChatRef = useRef(0);
+  const unlockedToastRef = useRef(false);
+
+  const hall2Unlocked = FORCE_HALL2 || totalWishes >= HALL2_UNLOCK;
 
   const remaining = Math.max(0, 3 - ui.myTodayCount);
 
@@ -120,6 +139,12 @@ export default function App() {
         onFpsLow: () => {
           /* 저사양 자동 감소: 별·눈 파티클 50% */
         },
+        onCheerZone: (inside) => {
+          setInCheerZone(inside);
+          if (inside) {
+            gameStore.showToast('💬 응원·위로 존 — 모닥불 옆에서 한마디 건네보세요.', 4200);
+          }
+        },
       },
       startProfile,
       spawnSeed,
@@ -127,6 +152,7 @@ export default function App() {
     engineRef.current = engine;
     engine.setBlocked(true);
     engine.start();
+    if (START_ZONE !== 'plaza') engine.setZone(START_ZONE);
 
     gameStore.set({
       demo: isDemoMode,
@@ -146,6 +172,12 @@ export default function App() {
         const cheered = await fetchMyCheers(deviceId);
         const myToday = list.filter((w) => w.mine && isToday(w.createdAt)).length;
         gameStore.set({ wishes: list, cheered: Array.from(cheered), myTodayCount: myToday });
+        try {
+          const count = await fetchWishCount();
+          if (!cancelled) setTotalWishes(count);
+        } catch {
+          if (!cancelled) setTotalWishes(list.length);
+        }
       } catch {
         gameStore.showToast('지금은 등불 목록만 보여 드릴게요.');
       }
@@ -155,6 +187,7 @@ export default function App() {
       (wish) => {
         engine.addWish(wish);
         gameStore.set((s) => ({ wishes: [wish, ...s.wishes].slice(0, 200) }));
+        setTotalWishes((n) => n + 1);
       },
       (id, cheers) => {
         engine.updateCheer(id, cheers);
@@ -182,6 +215,7 @@ export default function App() {
               moving: a.moving,
               updatedAt: a.updatedAt,
               stale: now - a.updatedAt > 25000,
+              zone: a.zone,
               profile: {
                 nickname: a.nickname,
                 gender: a.gender,
@@ -195,7 +229,12 @@ export default function App() {
           );
         },
         (count: number) => setViewers(count),
+        (chat) => {
+          engineRef.current?.pushBubble(chat.key, chat.text);
+          setLastBubble(chat.text);
+        },
       );
+      presence.setLocalZone(START_ZONE);
       const stored = gameStore.getSnapshot().profile;
       if (stored?.nickname) {
         presence.setIdentity(identityOf(stored), { ...engine.player });
@@ -234,6 +273,7 @@ export default function App() {
     gameStore.set({ phase: 'playing', profile });
     engine?.setProfile(profile);
     presenceRef.current?.setIdentity(identityOf(profile), engine ? { ...engine.player } : undefined);
+    presenceRef.current?.setLocalZone(START_ZONE);
     audio?.unlock();
     if (loadSoundPref()) {
       audio?.toggle();
@@ -281,6 +321,7 @@ export default function App() {
         );
         setComposerOpen(false);
         engine.startLaunch(wish);
+        setTotalWishes((n) => n + 1);
         gameStore.set((s) => ({
           wishes: [{ ...wish, mine: true }, ...s.wishes].slice(0, 200),
           myTodayCount: s.myTodayCount + 1,
@@ -358,6 +399,57 @@ export default function App() {
     setFortuneOpen(true);
   }, []);
 
+  // ── 응원·위로 한마디 ────────────────────────────────────
+  const sendChat = useCallback((raw: string): ChatSendResult => {
+    const clean = raw.replace(/\s+/g, ' ').trim();
+    if (!clean) return 'empty';
+    if (clean.length > CHAT_LIMITS.maxLength) return 'empty';
+    if (hasBlockedWord(clean) || hasUrl(clean)) return 'blocked';
+    const now = Date.now();
+    if (now - lastChatRef.current < CHAT_LIMITS.cooldownMs) return 'cooldown';
+    lastChatRef.current = now;
+    // 내 말풍선은 바로 띄우고, 다른 사람에게는 broadcast 로 보낸다
+    engineRef.current?.pushBubble('me', clean);
+    setLastBubble(clean);
+    if (isDemoMode) return 'ok';
+    const sent = presenceRef.current?.sendChat(clean) ?? false;
+    return sent ? 'ok' : 'offline';
+  }, []);
+
+  // ── 구역 전환 (2관 해금) ────────────────────────────────
+  const changeZone = useCallback(
+    (next: ZoneId) => {
+      if (next === zone) return;
+      if (next === 'river' && !hall2Unlocked) {
+        gameStore.showToast(
+          `2관 강변 등불길은 누적 등불 ${HALL2_UNLOCK}개부터 열려요. 지금 ${totalWishes}개 — ${Math.max(
+            0,
+            HALL2_UNLOCK - totalWishes,
+          )}개 더 모이면 열려요.`,
+          4600,
+        );
+        return;
+      }
+      engineRef.current?.setZone(next);
+      presenceRef.current?.setLocalZone(next);
+      setZone(next);
+      gameStore.showToast(
+        next === 'river' ? '🌉 2관 · 강변 등불길에 왔어요. 다리 위에서도 소원을 볼 수 있어요.' : '🏮 1관 · 등불 광장으로 돌아왔어요.',
+        3600,
+      );
+    },
+    [zone, hall2Unlocked, totalWishes],
+  );
+
+  // 2관이 열린 순간 한 번 알린다
+  useEffect(() => {
+    if (!hall2Unlocked || unlockedToastRef.current) return;
+    unlockedToastRef.current = true;
+    if (!FORCE_HALL2 && totalWishes >= HALL2_UNLOCK) {
+      gameStore.showToast('🎉 등불 50개 달성! 2관 · 강변 등불길이 열렸어요.', 5200);
+    }
+  }, [hall2Unlocked, totalWishes]);
+
   const profile = ui.profile ?? gameStore.getSnapshot().profile;
 
   return (
@@ -375,6 +467,10 @@ export default function App() {
             soundOn={ui.soundOn}
             remaining={remaining}
             viewers={isDemoMode ? null : viewers}
+            totalWishes={totalWishes}
+            hall2Unlocked={hall2Unlocked}
+            zone={zone}
+            onZone={changeZone}
             onToggleSound={() => {
               const audio = audioRef.current;
               if (!audio) return;
@@ -389,6 +485,7 @@ export default function App() {
             onWrite={openComposer}
           />
           <Joystick onChange={(x, y) => engineRef.current?.setJoystick(x, y)} />
+          <ChatDock inZone={inCheerZone} onSend={sendChat} />
         </>
       )}
 
@@ -479,6 +576,10 @@ export default function App() {
           />
         </div>
       )}
+
+      <div className="sr-only" role="status" aria-live="polite">
+        {lastBubble ? `한마디: ${lastBubble}` : ''}
+      </div>
 
       <Toast
         message={ui.toast?.message ?? null}

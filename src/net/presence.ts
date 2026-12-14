@@ -1,5 +1,5 @@
 import { supabase, isDemoMode } from '../lib/supabase';
-import { SPAWN } from '../game/constants';
+import { CHAT_LIMITS, SPAWN, type ZoneId } from '../game/constants';
 import type { GenderKey, HatKey, LanternColorKey } from '../game/constants';
 import type { Wish } from '../game/types';
 
@@ -21,6 +21,13 @@ export interface PresenceAvatar extends PresenceIdentity {
   dirY: number;
   moving: boolean;
   updatedAt: number;
+  /** 그 사람이 서 있는 구역 — 다른 관에 있으면 이쪽 화면에는 보이지 않는다 */
+  zone: ZoneId;
+}
+
+export interface IncomingChat {
+  key: string;
+  text: string;
 }
 
 export interface LocalPosition {
@@ -46,6 +53,7 @@ const RECONNECT_DELAY = 4000; // ms
 interface TrackMeta extends PresenceIdentity {
   x: number;
   y: number;
+  zone: ZoneId;
 }
 
 // supabase-js 채널 타입을 그대로 쓰지 않고 필요한 부분만 좁혀 쓴다(버전차 흡수)
@@ -116,7 +124,10 @@ export class PlazaPresence {
   private remote = new Map<string, PresenceAvatar>();
   private onUpdate: ((avatars: PresenceAvatar[]) => void) | null = null;
   private onViewers: ((count: number) => void) | null = null;
+  private onChat: ((chat: IncomingChat) => void) | null = null;
   private viewers = 1;
+  private zone: ZoneId = 'plaza';
+  private lastChatAt = 0;
 
   private lastSend = 0;
   private lastX = Number.NaN;
@@ -135,11 +146,13 @@ export class PlazaPresence {
     deviceId: string,
     onUpdate: (avatars: PresenceAvatar[]) => void,
     onViewers?: (count: number) => void,
+    onChat?: (chat: IncomingChat) => void,
   ): void {
     if (isDemoMode || !supabase) return;
     this.deviceId = deviceId;
     this.onUpdate = onUpdate;
     this.onViewers = onViewers ?? null;
+    this.onChat = onChat ?? null;
     this.disposed = false;
     this.openChannel();
   }
@@ -160,7 +173,8 @@ export class PlazaPresence {
       .on('presence', { event: 'sync' }, () => this.handleSync())
       .on('presence', { event: 'join' }, () => this.handleSync())
       .on('presence', { event: 'leave' }, () => this.handleSync())
-      .on('broadcast', { event: 'move' }, (msg: { payload?: Record<string, unknown> }) => this.handleMove(msg?.payload));
+      .on('broadcast', { event: 'move' }, (msg: { payload?: Record<string, unknown> }) => this.handleMove(msg?.payload))
+      .on('broadcast', { event: 'chat' }, (msg: { payload?: Record<string, unknown> }) => this.handleChat(msg?.payload));
 
     this.channel = channel;
 
@@ -203,6 +217,7 @@ export class PlazaPresence {
       ...this.identity,
       x: at?.x ?? SPAWN.x,
       y: at?.y ?? SPAWN.y,
+      zone: this.zone,
     };
     void this.channel.track(meta as unknown as Record<string, unknown>);
   }
@@ -234,8 +249,47 @@ export class PlazaPresence {
         dirX: pos.dirX,
         dirY: pos.dirY,
         moving: pos.moving,
+        zone: this.zone,
       },
     });
+  }
+
+  /** 내가 서 있는 구역을 알린다 — 다음 위치 브로드캐스트에 실려 나간다 */
+  setLocalZone(zone: ZoneId): void {
+    if (this.zone === zone) return;
+    this.zone = zone;
+    this.lastX = Number.NaN;
+    this.lastSend = 0;
+  }
+
+  /**
+   * 실시간 말풍선 한마디 (broadcast 'chat').
+   * presence.track 은 30초 5회 한도가 있어 쓰지 않고, 초당 5회 한도인 broadcast 로 보낸다.
+   * 스팸 방지를 위해 1.6초 쿨타임을 둔다. 보냈으면 true.
+   */
+  sendChat(text: string): boolean {
+    const clean = text.trim().slice(0, CHAT_LIMITS.maxLength);
+    if (!clean) return false;
+    const channel = this.channel;
+    if (!channel || !this.joined) return false;
+    const now = Date.now();
+    if (now - this.lastChatAt < CHAT_LIMITS.cooldownMs) return false;
+    this.lastChatAt = now;
+    void channel.send({
+      type: 'broadcast',
+      event: 'chat',
+      payload: { key: this.deviceId, text: clean },
+    });
+    return true;
+  }
+
+  private handleChat(payload: Record<string, unknown> | undefined): void {
+    if (!payload) return;
+    const key = String(payload.key ?? '');
+    if (!key || key === this.deviceId) return;
+    const text = String(payload.text ?? '').slice(0, CHAT_LIMITS.maxLength);
+    if (!text.trim()) return;
+    this.onChat?.({ key, text });
   }
 
   get remoteAvatars(): PresenceAvatar[] {
@@ -269,6 +323,7 @@ export class PlazaPresence {
         dirY: prev?.dirY ?? 1,
         moving: prev?.moving ?? false,
         updatedAt: prev?.updatedAt ?? now,
+        zone: (meta.zone as ZoneId) ?? prev?.zone ?? 'plaza',
       });
     }
 
@@ -296,6 +351,7 @@ export class PlazaPresence {
     entry.x = x;
     entry.y = y;
     entry.moving = Boolean(payload.moving);
+    if (payload.zone === 'plaza' || payload.zone === 'river') entry.zone = payload.zone;
     const dx = Number(payload.dirX);
     const dy = Number(payload.dirY);
     if (Number.isFinite(dx) && dx !== 0) entry.dirX = dx > 0 ? 1 : -1;
@@ -329,6 +385,7 @@ export class PlazaPresence {
     }
     this.onUpdate = null;
     this.onViewers = null;
+    this.onChat = null;
   }
 }
 
